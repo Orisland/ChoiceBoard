@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-label="ChoiceBoard">
+  <rect width="256" height="256" fill="#1F6B4A"/>
+  <rect x="48" y="40" width="160" height="176" rx="18" fill="#F4F7F5"/>
+  <rect x="68" y="64" width="120" height="32" rx="8" fill="#1F6B4A"/>
+  <circle cx="88" cy="80" r="6" fill="#F4F7F5"/>
+  <rect x="68" y="112" width="120" height="32" rx="8" fill="#D5E4DB"/>
+  <circle cx="88" cy="128" r="6" fill="#1F6B4A"/>
+  <rect x="68" y="160" width="120" height="32" rx="8" fill="#D5E4DB"/>
+  <circle cx="88" cy="176" r="6" fill="#1F6B4A"/>
+</svg>

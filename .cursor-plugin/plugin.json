@@ -1,0 +1,14 @@
+{
+  "name": "choice-board",
+  "displayName": "ChoiceBoard",
+  "description": "在 Cursor 对话里用点选卡片做一轮方案抉择，可写下原因和补充。",
+  "version": "0.4.2",
+  "license": "MIT",
+  "author": {
+    "name": "Orisland"
+  },
+  "homepage": "https://github.com/Orisland/ChoiceBoard",
+  "repository": "https://github.com/Orisland/ChoiceBoard",
+  "logo": "assets/logo.svg",
+  "keywords": ["decision", "questionnaire", "skill", "choiceboard", "选择"]
+}

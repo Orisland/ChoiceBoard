@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>选择板预览</title>
+  </head>
+  <body>
+    <!-- 开发用入口：npm run dev 后打开根地址，转到本地预览，地址里的 theme 等参数原样带过去。构建只打包 choice-board.html。 -->
+    <script>
+      location.replace(`/choice-board.html?preview=1${location.search.replace(/^\?/, "&")}`);
+    </script>
+  </body>
+</html>

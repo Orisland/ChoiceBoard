@@ -1,0 +1,563 @@
+:root {
+  --index-size: 28px;
+  --board-width: 760px;
+  --board-pad: 18px;
+  --paper: #f3f0e8;
+  --ink: #1e1b16;
+  --muted: #655e54;
+  --card: #fffcf7;
+  --line: #e3dacc;
+  --accent: #0c6b58;
+  --accent-ink: #f4fffb;
+  --accent-soft: #e5f4ef;
+  --suggest-bg: #f4ead2;
+  --suggest-ink: #6d4c12;
+  --danger: #8f3b32;
+  --danger-line: #dc9a90;
+  --danger-soft: #f9e6e2;
+  --recent: #4f8fd6;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --paper: #171614;
+  --ink: #f3efe6;
+  --muted: #b7b0a4;
+  --card: #221f1b;
+  --line: #3a342c;
+  --accent: #8fd9c8;
+  --accent-ink: #10221c;
+  --accent-soft: #1c3330;
+  --suggest-bg: #3a2e18;
+  --suggest-ink: #f0d7a2;
+  --danger: #f0a8a0;
+  --danger-line: #a8574e;
+  --danger-soft: #331d1b;
+  --recent: #8fbff2;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 15px/1.55 "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+button, textarea { font: inherit; color: inherit; }
+
+button { cursor: pointer; }
+
+button:disabled { opacity: 0.55; cursor: default; }
+
+[hidden] { display: none !important; }
+
+.board {
+  max-width: var(--board-width);
+  margin: 0 auto;
+  padding: 16px var(--board-pad) 28px;
+}
+
+.boot { margin: 0; padding: 16px 18px; color: var(--muted); }
+
+.banner, .suggestion {
+  background: var(--suggest-bg);
+  color: var(--suggest-ink);
+  border-radius: 12px;
+}
+
+.banner { margin: 0 0 12px; padding: 8px 12px; }
+
+.eyebrow {
+  margin: 0;
+  color: var(--accent);
+  font-size: 12px;
+  letter-spacing: 0.14em;
+}
+
+.title { margin: 4px 0 8px; font-size: 22px; line-height: 1.35; }
+
+.field-help, .need { margin: 0; color: var(--muted); }
+
+/* 导语交代这一轮的来龙去脉，要先于题目读到，所以不用说明文字的灰色，而是做成强调色的引述块。 */
+.preamble {
+  margin: 0;
+  padding: 10px 14px;
+  color: var(--ink);
+  background: var(--accent-soft);
+  border-left: 3px solid var(--accent);
+  border-radius: 4px 12px 12px 4px;
+  line-height: 1.7;
+}
+
+.field-help { font-size: 13px; }
+
+/* 进度那一行：最左端是设置齿轮，进度占满中间，把「剩余全部采纳」推到最右。宽的时候齿轮以这一行为准挪到卡片左边。 */
+.toolbar {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  margin: 12px 0 4px;
+}
+
+.progress { flex: 1; margin: 0; font-variant-numeric: tabular-nums; }
+
+/* 设置齿轮：线框圆钮，平时是灰色；点开设置后换成强调色、带一圈淡绿光，收起时光消失。 */
+.settings-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  transition: color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.settings-toggle svg { width: 18px; height: 18px; fill: currentColor; }
+
+.settings-toggle:hover { border-color: var(--accent); }
+
+.settings-toggle[aria-expanded="true"] {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent),
+    0 0 12px color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+/* 和跳转箭头同一个宽度：两边都放得下时，齿轮浮到卡片左边 12px、和进度那一行同高，样子和浮着的箭头一致。 */
+@media (min-width: 864px) {
+  .settings-toggle {
+    position: absolute;
+    right: calc(100% + 12px);
+    top: 50%;
+    transform: translateY(-50%);
+    background: var(--card);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.16);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-toggle { transition: none; }
+}
+
+.settings { margin-top: 6px; font-size: 13px; }
+
+/* 勾选框占一列，开关文字和它的说明在另一列左边对齐。 */
+.setting {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  align-items: center;
+  margin-top: 6px;
+  cursor: pointer;
+}
+
+.setting input { margin: 0; accent-color: var(--accent); }
+
+.setting-help { grid-column: 2; color: var(--muted); }
+
+.settings-note { margin: 8px 0 0; color: var(--muted); }
+
+/* 危险的开关：淡红框把它和普通开关隔开，勾选之前先读到说明。框里还放着自动采纳的轮数上限。 */
+.setting-group.is-danger {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--danger-line);
+  border-radius: 10px;
+  background: var(--danger-soft);
+}
+
+.setting-group.is-danger > .setting:first-child { margin-top: 0; }
+
+.setting-group.is-danger input { accent-color: var(--danger); }
+
+/* 自动采纳最多连续交几轮：虚线把它和上面的开关分开，数字框嵌在句子里。 */
+.setting-limit {
+  display: block;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--danger-line);
+}
+
+.setting-limit .setting-help { display: block; margin-top: 2px; }
+
+.setting-limit input {
+  width: 4.5em;
+  margin: 0 2px;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  color: inherit;
+  font: inherit;
+}
+
+/* 设置里的自定义标签：已有的标签排成一行，各带一个删除的叉，下面是新标签的输入框。 */
+.tag-editor { margin-top: 10px; }
+
+.tag-editor-title { margin: 0; }
+
+.tag-editor-help { margin: 2px 0 0; color: var(--muted); }
+
+.tag-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 2px 1px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.tag-remove {
+  padding: 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.tag-remove:hover:not(:disabled) { color: var(--danger); }
+
+.tag-add { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+
+.tag-add input {
+  width: 14em;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: inherit;
+  font: inherit;
+}
+
+.tag-add .ghost { padding: 4px 14px; }
+
+.tag-notice { margin: 4px 0 0; color: var(--danger); }
+
+.card {
+  margin-top: 12px;
+  padding: 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  scroll-margin-top: 12px;
+}
+
+/*
+ * 没答完的题：平时是暗淡的红光；滚到位后像呼吸灯一样慢慢亮起、再慢慢暗下，呼吸两次后回到暗淡。
+ * 亮起时主要是光晕变大，边框只稍微红一点、不换成正红，免得刺眼。系统要求减少动态效果时不呼吸。
+ */
+.card.is-invalid {
+  --gap-glow-dim: 0 0 0 1px color-mix(in srgb, var(--danger) 28%, transparent), 0 0 12px color-mix(in srgb, var(--danger) 24%, transparent);
+  --gap-glow-bright: 0 0 0 1px color-mix(in srgb, var(--danger) 34%, transparent), 0 0 26px color-mix(in srgb, var(--danger) 30%, transparent);
+  border-color: color-mix(in srgb, var(--danger) 60%, var(--line));
+  box-shadow: var(--gap-glow-dim);
+}
+
+.card.is-invalid.is-breathing { animation: gap-breathe 2s ease-in-out 2; }
+
+@keyframes gap-breathe {
+  50% { border-color: color-mix(in srgb, var(--danger) 75%, var(--line)); box-shadow: var(--gap-glow-bright); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card.is-invalid.is-breathing { animation: none; }
+}
+
+.card-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+
+.card-title { margin: 0; font-size: 16px; line-height: 1.45; }
+
+.qid { margin-right: 8px; color: var(--accent); }
+
+.pick-hint {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.detail { margin: 8px 0 0; }
+
+.suggestion {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 10px;
+  padding: 10px 12px;
+}
+
+.suggestion p { margin: 0; flex: 1; }
+
+.suggest-label { font-weight: 650; }
+
+/* 一行最多两个序号圆圈，再多就换行，每行两个。圆角取圆圈半径，聚焦框才贴着圆圈。 */
+.adopt {
+  --adopt-gap: 6px;
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--adopt-gap);
+  max-width: calc(var(--index-size) * 2 + var(--adopt-gap));
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--index-size) / 2);
+  background: transparent;
+}
+
+/* 和方案选中时的序号圆圈同一个样子，一眼对得上是哪个方案。 */
+.adopt .index {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+
+.adopt:hover:not(:disabled) .index {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.options { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+
+.option {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  align-items: start;
+  width: 100%;
+  text-align: left;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: transparent;
+}
+
+.option[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.index {
+  width: var(--index-size);
+  height: var(--index-size);
+  /* 行框按大写字母高度裁掉上下留白，数字才正好落在圆心；不支持裁切时退回到按行框居中。 */
+  display: block;
+  text-align: center;
+  align-content: center;
+  text-box: trim-both cap alphabetic;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+
+.option[aria-pressed="true"] .index {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+
+/* 方案短标题和题号同一个强调色，读起来是这个方案的小标题。 */
+.option-label {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--accent);
+}
+
+.option-text { white-space: pre-wrap; }
+
+.card.is-alt .options { opacity: 0.55; }
+
+.mode-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
+.mode-toggle { padding: 4px 12px; font-size: 13px; }
+
+.mode-toggle[aria-pressed="true"], .tag-toggle[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* 标签单独一排，在答法按钮和它们的文本框下面。没点时用虚线框，和答法按钮分得开。 */
+.tag-row { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin-top: 10px; }
+
+.tag-row-label { color: var(--muted); font-size: 13px; }
+
+.tag-toggle {
+  padding: 2px 10px;
+  font-size: 13px;
+  border: 1px dashed var(--muted);
+  border-radius: 999px;
+  background: transparent;
+}
+
+.tag-toggle[aria-pressed="true"] { border-style: solid; }
+
+.field { display: block; margin-top: 12px; }
+
+.field span { display: block; margin-bottom: 6px; }
+
+textarea {
+  display: block;
+  width: 100%;
+  min-height: 64px;
+  resize: vertical;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  /* 底部留出吸底按钮栏的高度，上方留出文本框标题。 */
+  scroll-margin: 40px 0 100px;
+}
+
+textarea::placeholder { color: var(--muted); }
+
+.need { display: none; color: var(--danger); margin-top: 8px; }
+
+.card.is-invalid .need { display: block; }
+
+.extra { margin-top: 16px; }
+
+.extra-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
+
+.footer-spacer { height: 72px; }
+
+.footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 12px;
+  padding: 12px 0 4px;
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  border-top: 1px solid var(--line);
+}
+
+.status { flex-basis: 100%; min-height: 1.4em; margin: 0; }
+
+.status[data-tone="warn"] { color: var(--danger); }
+
+.status[data-tone="ok"] { color: var(--accent); }
+
+.primary, .ghost {
+  border-radius: 999px;
+  padding: 8px 16px;
+}
+
+.primary { background: var(--accent); color: var(--accent-ink); border: 0; }
+
+.ghost { background: transparent; border: 1px solid var(--line); }
+
+/* 「重新回答」等第二下确认时：红框红字，和设置里的危险选项同一套颜色。 */
+.restart.is-confirming {
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-color: var(--danger);
+}
+
+/* 跳转箭头。窄的时候横排在底部按钮栏右端，和旁边的按钮一样是线框圆角。 */
+.jump-nav {
+  --jump-size: 40px;
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.jump-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: var(--jump-size);
+  height: var(--jump-size);
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  line-height: 1;
+}
+
+.jump-top { padding: 0; }
+
+.jump-top, .jump-arrow { font-size: 18px; }
+
+.jump-button:hover { border-color: var(--accent); }
+
+.jump-count { color: var(--accent); font-weight: 650; font-variant-numeric: tabular-nums; }
+
+/*
+ * 右侧空白放得下时，竖排浮在卡片右边 12px、按钮栏上方。
+ * 864px：内容 760px 居中，右侧要放下 12px 间隔、40px 宽的箭头和 8px 边距，再留出滚动条的宽度。
+ */
+@media (min-width: 864px) {
+  .jump-nav {
+    position: fixed;
+    left: calc(50% + var(--board-width) / 2 - var(--board-pad) + 12px);
+    bottom: 104px;
+    flex-direction: column;
+  }
+
+  .jump-button {
+    width: var(--jump-size);
+    padding: 0;
+    background: var(--card);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.16);
+  }
+
+  .jump-next { flex-direction: column; gap: 4px; height: auto; padding: 10px 0; }
+}
+
+/*
+ * 右置模式：答法那排、标签行和底部按钮栏整排靠右、左右镜像。
+ * 答法那排从左到右是这题先不定、都不合适、需要实测、有疑问，「有疑问」贴右边，「，自己写」藏起来。
+ * 标签行「标签」贴右边；底部按钮栏里提示文字仍独占第一行，
+ * 跳转箭头仍留在最右端，排在「提交并继续」右边。箭头浮在卡片右边时不受影响。
+ * 只改摆放，Tab 键仍按原来的先后走。
+ */
+.board.is-mirrored .mode-row,
+.board.is-mirrored .tag-row,
+.board.is-mirrored .footer { flex-direction: row-reverse; }
+
+.board.is-mirrored .mode-toggle[data-mode="deferred"] { order: 1; }
+
+.board.is-mirrored .mode-tail { display: none; }
+
+.board.is-mirrored .status { order: -2; text-align: right; }
+
+.board.is-mirrored .jump-nav { order: -1; margin-left: 0; }
+
+.reply-wrap { margin-top: 12px; }
+
+.reply {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  white-space: pre-wrap;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+/*
+ * 最后一次选择或编辑的地方：边框外一圈淡蓝色，只起提醒作用，不盖过选中的样子。
+ * 设置里关掉时整块没有 marks-last-touch，就不显示；正在用键盘聚焦时让位给焦点框，免得两圈叠在一起。
+ */
+.board.marks-last-touch .is-last-touched { box-shadow: 0 0 0 2px color-mix(in srgb, var(--recent) 45%, transparent); }
+
+.board.marks-last-touch .is-last-touched:focus-visible { box-shadow: none; }
+
+button:focus-visible, textarea:focus-visible, input:focus-visible, .card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

@@ -1,0 +1,34 @@
+{
+  "name": "choice-board-server",
+  "version": "0.4.2",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "dev": "vite --port 5173 --strictPort",
+    "build:manifest": "node scripts/sync-plugin-version.mjs",
+    "build:ui": "vite build",
+    "build:server": "esbuild src/main.ts --bundle --platform=node --format=esm --outfile=dist/index.js",
+    "build": "npm run build:manifest && npm run build:ui && npm run build:server",
+    "test": "tsx --test src/board.test.ts src/reply.test.ts src/deliver.test.ts src/record-format.test.ts src/record-writer.test.ts src/workspace-root.test.ts src/settings.test.ts src/settings-store.test.ts src/adoption.test.ts src/tags.test.ts src/version.test.ts ui/navigation.test.ts ui/jump-nav.test.ts ui/restart-button.test.ts ui/gap-highlight.test.ts ui/last-touch.test.ts ui/adopt-limit-field.test.ts ui/settings-store.test.ts ui/frame-height.test.ts ui/view.test.ts ui/adoption.test.ts",
+    "test:server": "tsx --test src/server.integration.test.ts",
+    "check": "npm run build && npm test && npm run test:server"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^2.0.4",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "^21.0.4",
+    "@types/node": "^26.6.6",
+    "esbuild": "^0.28.2",
+    "happy-dom": "^21.0.4",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.6",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}

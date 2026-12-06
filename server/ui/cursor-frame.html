@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>选择板 · 模拟 Cursor 对话</title>
+    <style>
+      :root {
+        --bg: #f7f7f5;
+        --ink: #1e1b16;
+        --muted: #6b665e;
+        --line: #dedbd3;
+        --bubble: #ecebe6;
+        --warn: #8f3b32;
+      }
+      :root[data-theme="dark"] {
+        --bg: #181818;
+        --ink: #e8e6e3;
+        --muted: #9b968e;
+        --line: #333;
+        --bubble: #262626;
+        --warn: #f0a8a0;
+        color-scheme: dark;
+      }
+      html, body { height: 100%; margin: 0; }
+      body {
+        display: flex;
+        flex-direction: column;
+        background: var(--bg);
+        color: var(--ink);
+        font: 13px/1.5 "Segoe UI", "Microsoft YaHei", sans-serif;
+      }
+      .host-bar { flex: none; padding: 8px 16px; border-bottom: 1px solid var(--line); color: var(--muted); }
+      .host-bar[data-fit="over"] { color: var(--warn); }
+      .transcript { flex: 1; overflow-y: auto; }
+      .column { width: min(640px, 100% - 32px); margin: 0 auto; padding: 16px 0; }
+      .message { margin: 0 0 12px; }
+      .board-frame { display: block; width: 100%; height: 0; border: 1px solid var(--line); border-radius: 8px; }
+      .sent { margin: 12px 0 0; padding: 10px 12px; background: var(--bubble); border-radius: 8px; white-space: pre-wrap; }
+      .composer { flex: none; margin: 0 16px 12px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); }
+    </style>
+  </head>
+  <body>
+    <!-- 开发用：模拟 Cursor 把选择板嵌在对话里的样子，只在 npm run dev 时用。构建只打包 choice-board.html。 -->
+    <header class="host-bar" id="frame-info">正在打开选择板…</header>
+    <main class="transcript" id="transcript">
+      <div class="column" id="column">
+        <p class="message">这是本地模拟的 Cursor 对话。外框的高度照 Cursor 的规矩，跟着选择板报上来的高度走，最高 800 像素。</p>
+      </div>
+    </main>
+    <footer class="composer">模拟的输入框</footer>
+    <script type="module" src="./cursor-frame.ts"></script>
+  </body>
+</html>
