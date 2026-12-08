@@ -4,6 +4,7 @@ import { parseBoard } from "./board.js";
 import { weightRound, weightRoundInput } from "./example-board.js";
 import {
   ANSWER_HEADING,
+  answerHasContent,
   answerMessage,
   countAnswered,
   emptyAnswer,
@@ -12,6 +13,7 @@ import {
   formatReply,
   gapAfter,
   gapMessage,
+  isBareDeferred,
   replyDraftSchema,
   replyHasContent,
   type ReplyDraft,
@@ -269,6 +271,31 @@ describe("replyHasContent", () => {
       assert.equal(replyHasContent(reply({ answers: [{ ...emptyAnswer("Q2"), ...change }] })), true);
     }
     assert.equal(replyHasContent(reply({ supplement: "补一句。" })), true);
+  });
+});
+
+describe("answerHasContent", () => {
+  it("没动过的题为 false，只写了空白的原因也算没动；点过方案或换过答法就算动过", () => {
+    assert.equal(answerHasContent(emptyAnswer("Q2")), false);
+    assert.equal(answerHasContent({ ...emptyAnswer("Q2"), note: " " }), false);
+    assert.equal(answerHasContent({ ...emptyAnswer("Q2"), optionIds: ["1"] }), true);
+    assert.equal(answerHasContent({ ...emptyAnswer("Q2"), mode: "deferred" }), true);
+  });
+});
+
+describe("isBareDeferred", () => {
+  const deferred = { ...emptyAnswer("Q2"), mode: "deferred" as const };
+
+  it("只点着先不定时为 true，原因只写了空白也算", () => {
+    assert.equal(isBareDeferred(deferred), true);
+    assert.equal(isBareDeferred({ ...deferred, note: "  " }), true);
+  });
+
+  it("别的答法，或者先不定上还点了标记、标签、写了原因，都为 false", () => {
+    const extras = [{ ask: "为什么？" }, { verify: "" }, { tags: ["重要"] }, { note: "先看数据。" }];
+    for (const extra of extras) assert.equal(isBareDeferred({ ...deferred, ...extra }), false);
+    assert.equal(isBareDeferred(emptyAnswer("Q2")), false);
+    assert.equal(isBareDeferred({ ...emptyAnswer("Q2"), mode: "custom", text: "自己定。" }), false);
   });
 });
 

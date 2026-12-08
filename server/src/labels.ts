@@ -10,6 +10,7 @@ export const LABELS = {
   ask: "有疑问",
   verify: "需要实测",
   deferred: "这题先不定",
+  confirmClear: "确认清空",
   adoptRest: "剩余全部采纳",
   supplement: "这轮还想补充的话",
   skip: "只发补充，这轮先不答",

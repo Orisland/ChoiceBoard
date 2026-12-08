@@ -141,13 +141,20 @@ export function countAnswered(board: Board, draft: ReplyDraft): number {
 }
 
 /** 这题有没有动过：换过答法，点过方案、标记或标签，或者写了字。只有空白的字不算。 */
-function answerHasContent(answer: AnswerDraft): boolean {
+export function answerHasContent(answer: AnswerDraft): boolean {
   return (
     answer.mode !== "options" ||
     answer.optionIds.length > 0 ||
     activeFlags(answer).length > 0 ||
     answer.tags.length > 0 ||
     [answer.text, answer.note].some((text) => text.trim() !== "")
+  );
+}
+
+/** 只点着「这题先不定」，别的都没动：没点标记和标签，补充原因也没写。只有空白的字不算写了。 */
+export function isBareDeferred(answer: AnswerDraft): boolean {
+  return (
+    answer.mode === "deferred" && activeFlags(answer).length === 0 && answer.tags.length === 0 && !answer.note.trim()
   );
 }
 

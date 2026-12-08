@@ -246,11 +246,45 @@ export function clearCard(card: HTMLElement): void {
   });
 }
 
-function renderHead(question: ChoiceQuestion): HTMLElement {
+/** 把一题改成只点着「这题先不定」。清的范围必须和「重新回答」清一题相同。 */
+export function deferCard(card: HTMLElement): void {
+  clearCard(card);
+  setCardMode(card, "deferred");
+}
+
+/** 「!」平时只写一个感叹号；读屏念的和鼠标停上去显示的说明另写。 */
+const DEFER_REST_MARK = "!";
+const DEFER_REST_LABEL = `后面的题都改成「${LABELS.deferred}」`;
+const DEFER_REST_HINT =
+  `${DEFER_REST_LABEL}\n` +
+  "发现整体方向偏了时用：后面的题先不答，打回重新调整。后面已经答过的会被清空，要再点一下确认。";
+
+/** 题目右上角的「!」。点了做什么由整块选择板决定，这里只画按钮。 */
+function renderDeferRestButton(): HTMLButtonElement {
+  const control = button("defer-rest", DEFER_REST_MARK, "defer-rest");
+  control.title = DEFER_REST_HINT;
+  control.setAttribute("aria-label", DEFER_REST_LABEL);
+  return control;
+}
+
+/** 「!」换成等确认的样子（红框的「确认清空」），或者换回感叹号。这题没有「!」时什么都不做。 */
+export function setDeferRestArmed(card: HTMLElement, armed: boolean): void {
+  const control = card.querySelector<HTMLButtonElement>("[data-role='defer-rest']");
+  if (!control) return;
+  control.textContent = armed ? LABELS.confirmClear : DEFER_REST_MARK;
+  control.classList.toggle("is-confirming", armed);
+  control.setAttribute("aria-label", armed ? LABELS.confirmClear : DEFER_REST_LABEL);
+}
+
+/** 卡片头：左边是题号和标题；右上角是「单选」或「多选」，withDeferRest 时后面再跟一个「!」。 */
+function renderHead(question: ChoiceQuestion, withDeferRest: boolean): HTMLElement {
   const head = el("div", "card-head");
   const title = el("h2", "card-title");
   title.append(el("span", "qid", question.id), document.createTextNode(question.title));
-  head.append(title, el("span", "pick-hint", question.selection === "multiple" ? "多选" : "单选"));
+  const corner = el("div", "card-corner");
+  corner.append(el("span", "pick-hint", question.selection === "multiple" ? "多选" : "单选"));
+  if (withDeferRest) corner.append(renderDeferRestButton());
+  head.append(title, corner);
   return head;
 }
 
@@ -344,8 +378,11 @@ function renderTagRow(): HTMLElement {
   return row;
 }
 
+/** 画卡片时的选项：tags 是设置里的标签；deferRest 为 true 时右上角放「!」，最后一题后面没有题，不放。 */
+export type CardOptions = { tags?: readonly string[]; deferRest?: boolean };
+
 /** 一题一张卡：方案、答法按钮、按钮点开的文本框、标签、补充原因，最后是没答完时的提示。 */
-export function renderCard(question: ChoiceQuestion, tags: readonly string[] = []): HTMLElement {
+export function renderCard(question: ChoiceQuestion, { tags = [], deferRest = false }: CardOptions = {}): HTMLElement {
   const card = el("section", "card");
   card.tabIndex = 0;
   card.dataset.questionId = question.id;
@@ -355,7 +392,7 @@ export function renderCard(question: ChoiceQuestion, tags: readonly string[] = [
   card.setAttribute("role", "group");
   card.setAttribute("aria-label", `${question.id} ${question.title}`);
 
-  card.append(renderHead(question));
+  card.append(renderHead(question, deferRest));
   if (question.detail) card.append(el("p", "detail", question.detail));
   if (question.recommendation) {
     card.append(renderSuggestion(question.recommendation.note, recommendedNumbers(question)));

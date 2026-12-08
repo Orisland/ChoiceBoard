@@ -1,42 +1,28 @@
 import type { Board } from "../src/board.js";
 import { LABELS } from "../src/labels.js";
-import {
-  countAnswered,
-  emptyAnswer,
-  gapAfter,
-  gapMessage,
-  isAnswerFlag,
-  isAnswerMode,
-  replyHasContent,
-  type ReplyDraft,
-  type ReplyGap,
-} from "../src/reply.js";
+import { countAnswered, emptyAnswer, replyHasContent, type ReplyDraft, type ReplyGap } from "../src/reply.js";
 import { DEFAULT_SETTINGS, type BoardSettings, type SettingsPatch } from "../src/settings.js";
 import {
   adoptCard,
   cardFlags,
-  chooseMode,
   clearCard,
   fillCard,
-  flagField,
-  gapField,
   isBlank,
   isSinglePicked,
-  modeField,
   readAnswer,
   renderCard,
   syncTags,
-  toggleFlag,
-  toggleOption,
-  toggleTag,
 } from "./card.js";
+import { handleCardClick, handleNumberKey } from "./card-events.js";
+import { createDeferRest } from "./defer-rest.js";
 import { button, el, textField } from "./dom.js";
+import { createGapRotation } from "./gap-rotation.js";
 import { mountJumpNav } from "./jump-nav.js";
-import { createGapHighlight } from "./gap-highlight.js";
 import { createLastTouch } from "./last-touch.js";
-import { focusInBoard, following, handleFieldKey, revealCard, revealTop } from "./navigation.js";
+import { following, handleFieldKey, revealCard, revealTop } from "./navigation.js";
 import { renderRestartButton } from "./restart-button.js";
 import { renderSettingsPanel } from "./settings-panel.js";
+import { createStatusLine, type StatusTone } from "./status-line.js";
 
 export type BoardActions = {
   onSubmit(): void;
@@ -70,10 +56,10 @@ export type BoardView = {
   nextGap(draft: ReplyDraft): ReplyGap | null;
   /**
    * 标出缺项：题目没答完就把那张卡滚到顶部，滚到位后红光呼吸几下，再留着暗淡的红光；缺字时光标放进那个框。只发补充却没写就聚焦补充框。
-   * 底部同时写明缺什么，作答一有变动这句就清掉。
+   * 底部同时写明缺什么，作答一有变动这句就清掉。正在等确认的「!」先收起，免得按钮和底部说明对不上。
    */
   showGap(gap: ReplyGap): void;
-  setStatus(message: string, tone: "idle" | "ok" | "warn"): void;
+  setStatus(message: string, tone: StatusTone): void;
   showReply(text: string): void;
   focusReply(): void;
   setLocked(locked: boolean): void;
@@ -126,27 +112,22 @@ function renderExtra(): ExtraParts {
 
 type FooterParts = {
   footer: HTMLElement;
-  status: HTMLElement;
   submit: HTMLButtonElement;
   /** 提交后顶替「提交并继续」的位置，平时藏着。 */
   revise: HTMLButtonElement;
 };
 
 /**
- * 吸底的按钮栏：提交并继续（提交后换成再改一次）、重新回答、复制回答。
+ * 吸底的按钮栏：最上面一行是提示，下面是提交并继续（提交后换成再改一次）、重新回答、复制回答。
  * 跳转箭头排在最后，窄的时候就落在按钮那一行的右端。
  */
-function renderFooter(restart: HTMLButtonElement, jumpNav: HTMLElement): FooterParts {
-  const status = el("p", "status");
-  status.dataset.role = "status";
-  status.dataset.tone = "idle";
-  status.setAttribute("aria-live", "polite");
+function renderFooter(status: HTMLElement, restart: HTMLButtonElement, jumpNav: HTMLElement): FooterParts {
   const submit = button("primary", "提交并继续", "submit");
   const revise = button("ghost", "再改一次", "revise");
   revise.hidden = true;
   const footer = el("footer", "footer");
   footer.append(status, submit, revise, restart, button("ghost", "复制回答", "copy"), jumpNav);
-  return { footer, status, submit, revise };
+  return { footer, submit, revise };
 }
 
 function renderReply(): { wrap: HTMLElement; reply: HTMLElement } {
@@ -156,61 +137,6 @@ function renderReply(): { wrap: HTMLElement; reply: HTMLElement } {
   reply.tabIndex = 0;
   wrap.append(el("p", "field-help", "交给对话的文字"), reply);
   return { wrap, reply };
-}
-
-/** 卡片里一次点击带来的变化：pick 是点了方案或采用了建议，edit 是点了标记、换了答法或点了标签。 */
-type CardChange = "none" | "edit" | "pick";
-
-/** 点标记：点上时把焦点移到它的文本框。 */
-function clickFlag(card: HTMLElement, toggle: HTMLElement): CardChange {
-  const flag = toggle.dataset.flag;
-  if (!isAnswerFlag(flag)) return "none";
-  if (toggleFlag(card, flag)) {
-    const field = flagField(card, flag);
-    if (field) focusInBoard(field);
-  }
-  return "edit";
-}
-
-/** 换答法：换到要写字的答法时把焦点移到它的文本框。 */
-function clickMode(card: HTMLElement, toggle: HTMLElement): CardChange {
-  const mode = toggle.dataset.mode;
-  if (!isAnswerMode(mode)) return "none";
-  const field = modeField(card, chooseMode(card, mode));
-  if (field) focusInBoard(field);
-  return "edit";
-}
-
-/** 卡片里的点击：采用建议、点标记、换答法、点标签、点方案。 */
-function handleCardClick(card: HTMLElement, target: Element): CardChange {
-  if (target.closest("[data-role='adopt']")) return adoptCard(card) ? "pick" : "none";
-  const flag = target.closest<HTMLElement>("[data-role='flag']");
-  if (flag) return clickFlag(card, flag);
-  const mode = target.closest<HTMLElement>("[data-role='mode']");
-  if (mode) return clickMode(card, mode);
-  const tag = target.closest<HTMLElement>("[data-role='tag']");
-  if (tag) {
-    toggleTag(tag);
-    return "edit";
-  }
-  const option = target.closest<HTMLButtonElement>("[data-option-id]");
-  if (!option?.dataset.optionId || option.disabled) return "none";
-  toggleOption(card, option.dataset.optionId);
-  return "pick";
-}
-
-/** 数字键 1 到 6 选当前卡片的对应方案。返回选的方案和它所在的卡片，没处理这次按键时返回 null。 */
-function handleNumberKey(event: KeyboardEvent): { card: HTMLElement; option: HTMLButtonElement } | null {
-  if (event.metaKey || event.ctrlKey || event.altKey || !/^[1-6]$/.test(event.key)) return null;
-  const target = event.target;
-  if (!(target instanceof Element) || target instanceof HTMLTextAreaElement) return null;
-  const card = target.closest<HTMLElement>(".card");
-  if (!card) return null;
-  const option = [...card.querySelectorAll<HTMLButtonElement>("[data-option-id]")][Number(event.key) - 1];
-  if (!option?.dataset.optionId || option.disabled) return null;
-  event.preventDefault();
-  toggleOption(card, option.dataset.optionId);
-  return { card, option };
 }
 
 /** 把一轮题目画成卡片。作答以页面上的按钮和文本框为准。 */
@@ -234,7 +160,10 @@ export function mountBoard(
   });
   toolbar.prepend(settingsPanel.toggle);
   header.append(settingsPanel.element);
-  const cards = board.questions.map((question) => renderCard(question, settings.tags));
+  const last = board.questions.length - 1;
+  const cards = board.questions.map((question, index) =>
+    renderCard(question, { tags: settings.tags, deferRest: index < last }),
+  );
   const list = el("div", "cards");
   list.append(...cards);
   const { extra, supplement } = renderExtra();
@@ -243,21 +172,19 @@ export function mountBoard(
    * 当时还没答的题照常滚。只在这块选择板里有效，不改设置；「重新回答」清空后作废。
    */
   const reviewing = new Set<HTMLElement>();
-  /** 上次指出缺项的那题。连续点提交时从它后面接着找；都答完或「重新回答」后从最前面找。 */
-  let shownGap: string | null = null;
-  /** 底部那行正在说缺什么。作答一变这句就过时了，refresh 时清掉；别的提示不动。 */
-  let gapNotice = false;
   const jumpNav = mountJumpNav(cards, () => {
     cards.filter((card) => !isBlank(card)).forEach((card) => reviewing.add(card));
   });
   const restart = renderRestartButton();
-  const { footer, status, submit, revise } = renderFooter(restart.element, jumpNav.element);
+  const status = createStatusLine();
+  const { footer, submit, revise } = renderFooter(status.element, restart.element, jumpNav.element);
   const replyParts = renderReply();
   boardEl.append(header, list, extra, el("div", "footer-spacer"), footer, replyParts.wrap);
   root.replaceChildren(boardEl);
   jumpNav.update();
 
-  const gapHighlight = createGapHighlight(cards);
+  const gaps = createGapRotation(board, { cards, supplement, status });
+  const deferRest = createDeferRest(cards, status);
   const lastTouch = createLastTouch();
 
   const view: BoardView = {
@@ -277,32 +204,12 @@ export function mountBoard(
       refresh();
     },
     adoptRest,
-    nextGap(draft) {
-      const gap = gapAfter(board, draft, shownGap);
-      if (!gap) shownGap = null;
-      return gap;
-    },
+    nextGap: (draft) => gaps.next(draft),
     showGap(gap) {
-      view.setStatus(gapMessage(gap), "warn");
-      gapNotice = true;
-      if (gap.kind === "skip") {
-        gapHighlight.show(null);
-        focusInBoard(supplement, "nearest", "auto");
-        return;
-      }
-      const card = cards.find((node) => node.dataset.questionId === gap.questionId);
-      if (!card) {
-        gapHighlight.show(null);
-        return;
-      }
-      shownGap = gap.questionId;
-      gapHighlight.show(card, revealCard(card, gapField(card, gap.missing) ?? card));
+      deferRest.reset();
+      gaps.show(gap);
     },
-    setStatus(message, tone) {
-      status.textContent = message;
-      status.dataset.tone = tone;
-      gapNotice = false;
-    },
+    setStatus: (message, tone) => status.show(message, tone),
     showReply(text) {
       replyParts.reply.textContent = text;
       replyParts.wrap.hidden = false;
@@ -326,14 +233,16 @@ export function mountBoard(
     },
   };
 
-  /** 锁定时停用作答控件，「提交并继续」换成「再改一次」，正在等确认的「重新回答」也收起来。 */
+  /** 锁定时停用作答控件，「提交并继续」换成「再改一次」，正在等确认的「重新回答」和「!」也收起来。 */
   function applyLock(): void {
     lockableControls(boardEl).forEach((node) => {
       node.disabled = locked;
     });
     submit.hidden = locked;
     revise.hidden = !locked;
-    if (locked) restart.reset();
+    if (!locked) return;
+    restart.reset();
+    deferRest.reset();
   }
 
   /** 设置里的标签变了，每题的标签行跟着重画。锁定时新画的标签按钮同样锁住。 */
@@ -348,9 +257,10 @@ export function mountBoard(
     boardEl.classList.toggle("marks-last-touch", settings.markLastTouch);
   }
 
+  /** 作答有了变动：更新进度。缺项提示和等确认的「!」说的都是变动前的作答，一并收起。 */
   function refresh(): void {
-    gapHighlight.show(null);
-    if (gapNotice) view.setStatus("", "idle");
+    gaps.dismiss();
+    deferRest.reset();
     const done = countAnswered(board, view.collect(false));
     progress.textContent = `共 ${board.questions.length} 题 · 已答 ${done}`;
   }
@@ -360,8 +270,9 @@ export function mountBoard(
     refresh();
   }
 
-  /** 「重新回答」：什么都没填时直接回到顶部；填过时第一下等确认，确认后清空整块。 */
+  /** 「重新回答」：什么都没填时直接回到顶部；填过时第一下等确认，确认后清空整块。同一时间只留一个在等确认，所以先收起「!」的。 */
   function restartBoard(): void {
+    deferRest.reset();
     if (!replyHasContent(view.collect(false))) {
       restart.reset();
       revealTop(cards[0]);
@@ -370,13 +281,13 @@ export function mountBoard(
     if (restart.press()) clearBoard();
   }
 
-  /** 清空整块作答，变回一题没答的样子，再回到第一题。检查中的暂停和缺项的轮转都从头来。 */
+  /** 清空整块作答，变回一题没答的样子，再回到第一题。检查中的暂停、缺项的轮转和等确认的「!」都从头来。 */
   function clearBoard(): void {
     cards.forEach((card) => clearCard(card));
     supplement.value = "";
     replyParts.wrap.hidden = true;
     reviewing.clear();
-    shownGap = null;
+    gaps.reset();
     lastTouch.mark(null);
     refresh();
     view.setStatus("已清空，从第一题重新答。", "idle");
@@ -394,7 +305,20 @@ export function mountBoard(
     if (next) void revealCard(next);
   }
 
-  /** 卡片外面的按钮，按 data-role 分派；control 是点到的那个按钮。 */
+  /**
+   * 点「!」：同一时间只留一个在等确认，所以先收起「重新回答」的。
+   * 后面的题改好后标出这个按钮、更新进度；只是开始等第二下时作答没动。
+   */
+  function pressDeferRest(control: HTMLElement): void {
+    const card = control.closest<HTMLElement>(".card");
+    if (!card) return;
+    restart.reset();
+    if (deferRest.press(card) !== "deferred") return;
+    lastTouch.mark(control);
+    refresh();
+  }
+
+  /** 整块层面的按钮，按 data-role 分派：卡片外面的按钮，以及会动到后面几题的「!」。control 是点到的那个按钮。 */
   const boardRoles = new Map<string, (control: HTMLElement) => void>([
     ["submit", () => actions.onSubmit()],
     ["skip", () => actions.onSkip()],
@@ -408,6 +332,7 @@ export function mountBoard(
       },
     ],
     ["restart", restartBoard],
+    ["defer-rest", pressDeferRest],
   ]);
 
   boardEl.addEventListener("click", (event) => {

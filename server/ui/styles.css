@@ -281,11 +281,38 @@ button:disabled { opacity: 0.55; cursor: default; }
 
 .qid { margin-right: 8px; color: var(--accent); }
 
+/* 题目右上角：「单选」或「多选」，后面跟着「!」。整排以「单选」的基线和标题第一行对齐。 */
+.card-corner { flex: none; display: flex; gap: 8px; align-items: center; }
+
 .pick-hint {
   flex: none;
   color: var(--muted);
   font-size: 12px;
 }
+
+/*
+ * 「!」：灰色线框的小圆钮，鼠标移上去变红，提醒它会动到后面的题。
+ * 等第二下时展开成红框的「确认清空」，颜色和「重新回答」等确认时一样。
+ */
+.defer-rest {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1;
+}
+
+.defer-rest:not(:disabled, .is-confirming):hover { color: var(--danger); border-color: var(--danger-line); }
+
+.defer-rest.is-confirming { padding: 0 10px; font-size: 12px; font-weight: normal; }
 
 .detail { margin: 8px 0 0; }
 
@@ -460,8 +487,9 @@ textarea::placeholder { color: var(--muted); }
 
 .ghost { background: transparent; border: 1px solid var(--line); }
 
-/* 「重新回答」等第二下确认时：红框红字，和设置里的危险选项同一套颜色。 */
-.restart.is-confirming {
+/* 「重新回答」和「!」等第二下确认时：红框红字，和设置里的危险选项同一套颜色。 */
+.restart.is-confirming,
+.defer-rest.is-confirming {
   color: var(--danger);
   background: var(--danger-soft);
   border-color: var(--danger);

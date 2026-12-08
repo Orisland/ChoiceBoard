@@ -36802,6 +36802,7 @@ var LABELS = {
   ask: "\u6709\u7591\u95EE",
   verify: "\u9700\u8981\u5B9E\u6D4B",
   deferred: "\u8FD9\u9898\u5148\u4E0D\u5B9A",
+  confirmClear: "\u786E\u8BA4\u6E05\u7A7A",
   adoptRest: "\u5269\u4F59\u5168\u90E8\u91C7\u7EB3",
   supplement: "\u8FD9\u8F6E\u8FD8\u60F3\u8865\u5145\u7684\u8BDD",
   skip: "\u53EA\u53D1\u8865\u5145\uFF0C\u8FD9\u8F6E\u5148\u4E0D\u7B54",
@@ -37236,7 +37237,7 @@ var package_default = {
     "build:ui": "vite build",
     "build:server": "esbuild src/main.ts --bundle --platform=node --format=esm --outfile=dist/index.js",
     build: "npm run build:manifest && npm run build:ui && npm run build:server",
-    test: "tsx --test src/board.test.ts src/reply.test.ts src/deliver.test.ts src/record-format.test.ts src/record-writer.test.ts src/workspace-root.test.ts src/settings.test.ts src/settings-store.test.ts src/adoption.test.ts src/tags.test.ts src/version.test.ts ui/navigation.test.ts ui/jump-nav.test.ts ui/restart-button.test.ts ui/gap-highlight.test.ts ui/last-touch.test.ts ui/adopt-limit-field.test.ts ui/settings-store.test.ts ui/frame-height.test.ts ui/view.test.ts ui/adoption.test.ts",
+    test: "tsx --test src/board.test.ts src/reply.test.ts src/deliver.test.ts src/record-format.test.ts src/record-writer.test.ts src/workspace-root.test.ts src/settings.test.ts src/settings-store.test.ts src/adoption.test.ts src/tags.test.ts src/version.test.ts ui/navigation.test.ts ui/jump-nav.test.ts ui/confirm-step.test.ts ui/restart-button.test.ts ui/status-line.test.ts ui/gap-highlight.test.ts ui/last-touch.test.ts ui/adopt-limit-field.test.ts ui/settings-store.test.ts ui/frame-height.test.ts ui/view-answer.test.ts ui/view-submit.test.ts ui/view-navigation.test.ts ui/view-settings.test.ts ui/view-defer-rest.test.ts ui/adoption.test.ts",
     "test:server": "tsx --test src/server.integration.test.ts",
     check: "npm run build && npm test && npm run test:server"
   },
