@@ -12,7 +12,6 @@ import {
   findGap,
   formatReply,
   gapAfter,
-  gapMessage,
   isBareDeferred,
   replyDraftSchema,
   replyHasContent,
@@ -218,13 +217,6 @@ describe("findGap", () => {
   it("只发补充时要写补充，只写空白不算", () => {
     assert.deepEqual(findGap(weightRound, reply({ skipped: true, supplement: " " })), { kind: "skip" });
     assert.equal(findGap(weightRound, reply({ skipped: true, supplement: "先补背景。" })), null);
-  });
-
-  it("提示语点出对应的按钮", () => {
-    assert.match(gapMessage({ kind: "question", questionId: "Q3", missing: "ask" }), /Q3 点了「有疑问」，还没写想问的/);
-    assert.match(gapMessage({ kind: "question", questionId: "Q5", missing: "custom" }), /都不合适，自己写/);
-    assert.match(gapMessage({ kind: "question", questionId: "Q2", missing: "answer" }), /还有题目没答：Q2/);
-    assert.match(gapMessage({ kind: "skip" }), /这轮还想补充的话/);
   });
 });
 

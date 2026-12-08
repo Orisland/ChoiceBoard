@@ -344,3 +344,112 @@ describe("标签", () => {
     assert.equal(buttons().some((node) => node.disabled), false);
   });
 });
+
+describe("界面语言", () => {
+  it("语言下拉排在设置最上面，第一项「跟随系统」带系统语言的本族名，其余是各语言本族写法", () => {
+    const { root } = mount(weightRound, { systemLanguage: "de" });
+    const select = find<HTMLSelectElement>(root, "[data-role='language']");
+    const field = select.closest(".setting-language");
+    assert.ok(field);
+    assert.equal(find(root, ".settings").firstElementChild, field);
+    assert.deepEqual(
+      [...select.options].map((option) => [option.value, option.textContent]),
+      [
+        ["system", "跟随系统（Deutsch）"],
+        ["zh-CN", "简体中文"],
+        ["zh-TW", "繁體中文"],
+        ["en", "English"],
+        ["ja", "日本語"],
+        ["fr", "Français"],
+        ["de", "Deutsch"],
+      ],
+    );
+    assert.equal(select.value, "system");
+  });
+
+  it("检测不到系统语言时，「跟随系统」显示回退的 English", () => {
+    const { root } = mount(weightRound, { systemLanguage: null });
+    const select = find<HTMLSelectElement>(root, "[data-role='language']");
+    assert.equal(select.options[0]?.textContent, "跟随系统（English）");
+  });
+
+  it("打开时按传进来的设置选中具体语言", () => {
+    const { root } = mount(weightRound, { settings: { ...DEFAULT_SETTINGS, language: "ja" } });
+    assert.equal(find<HTMLSelectElement>(root, "[data-role='language']").value, "ja");
+  });
+
+  it("改语言只交出 language 一项，并告知外面重画", () => {
+    let relayouts = 0;
+    const { root, settingsChanges } = mount(weightRound, {
+      systemLanguage: "de",
+      onLanguageChange: () => void (relayouts += 1),
+    });
+    const select = find<HTMLSelectElement>(root, "[data-role='language']");
+    select.value = "ja";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    assert.deepEqual(settingsChanges, [{ language: "ja" }]);
+    assert.equal(relayouts, 1);
+  });
+
+  it("读回来的设置更新下拉里选中的语言", () => {
+    const { view, root } = mount();
+    view.applySettings({ ...DEFAULT_SETTINGS, language: "fr" });
+    assert.equal(find<HTMLSelectElement>(root, "[data-role='language']").value, "fr");
+  });
+});
+
+describe("换语言整块重画", () => {
+  it("snapshot 取下作答、锁定、面板展开和待复制的回答，restore 填回新界面", () => {
+    const before = mount();
+    clickOption(before.root, "Q2", "1");
+    typeInto(find<HTMLTextAreaElement>(card(before.root, "Q2"), "[data-role='note']"), "理由");
+    typeInto(find<HTMLTextAreaElement>(before.root, "[data-role='supplement']"), "附言");
+    find<HTMLButtonElement>(before.root, "[data-role='settings-toggle']").click();
+    before.view.showReply("待复制");
+    before.view.setLocked(true);
+    const snap = before.view.snapshot();
+
+    const after = mount();
+    after.view.restore(snap);
+    assert.deepEqual(answer(after.view, "Q2")?.optionIds, ["1"]);
+    assert.equal(find<HTMLTextAreaElement>(card(after.root, "Q2"), "[data-role='note']").value, "理由");
+    assert.equal(find<HTMLTextAreaElement>(after.root, "[data-role='supplement']").value, "附言");
+    assert.equal(find(after.root, ".settings").hidden, false);
+    assert.equal(find(after.root, ".reply-wrap").hidden, false);
+    assert.equal(find(after.root, ".reply").textContent, "待复制");
+    assert.equal(find<HTMLButtonElement>(after.root, "[data-role='submit']").hidden, true);
+    assert.equal(find<HTMLButtonElement>(after.root, "[data-role='revise']").hidden, false);
+  });
+
+  it("面板没展开、没显示回答、没锁定时，restore 后也都保持原样", () => {
+    const before = mount();
+    clickOption(before.root, "Q2", "1");
+    const snap = before.view.snapshot();
+
+    const after = mount();
+    after.view.restore(snap);
+    assert.deepEqual(answer(after.view, "Q2")?.optionIds, ["1"]);
+    assert.equal(find(after.root, ".settings").hidden, true);
+    assert.equal(find(after.root, ".reply-wrap").hidden, true);
+    assert.equal(find<HTMLButtonElement>(after.root, "[data-role='submit']").hidden, false);
+  });
+
+  it("restore 保留没有 topic 的平常提示，例如「已复制」", () => {
+    const before = mount();
+    before.view.setStatus("已复制", "ok");
+    const after = mount();
+    after.view.restore(before.view.snapshot());
+    assert.equal(find(after.root, "[data-role='status']").textContent, "已复制");
+  });
+
+  it("restore 不恢复缺项这类跟着卡片走的提示", () => {
+    const before = mount();
+    const gap = before.view.nextGap(before.view.collect(false));
+    assert.ok(gap);
+    before.view.showGap(gap);
+    assert.notEqual(find(before.root, "[data-role='status']").textContent, "");
+    const after = mount();
+    after.view.restore(before.view.snapshot());
+    assert.equal(find(after.root, "[data-role='status']").textContent, "");
+  });
+});

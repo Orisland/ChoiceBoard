@@ -69,12 +69,31 @@ describe("recommendedDraft", () => {
 });
 
 describe("parseOpenedBoard", () => {
-  it("读出题目、采纳方式和工具服务的版本号", () => {
-    assert.deepEqual(parseOpenedBoard({ board: weightRoundInput, adoption: "submitted", serverVersion: "0.4.0" }), {
-      board: weightRound,
-      adoption: "submitted",
-      serverVersion: "0.4.0",
+  it("读出题目、采纳方式、版本号和系统语言", () => {
+    assert.deepEqual(
+      parseOpenedBoard({
+        board: weightRoundInput,
+        adoption: "submitted",
+        serverVersion: "0.4.0",
+        systemLanguage: "ja",
+      }),
+      {
+        board: weightRound,
+        adoption: "submitted",
+        serverVersion: "0.4.0",
+        systemLanguage: "ja",
+      },
+    );
+  });
+
+  it("认不出的系统语言记为 null", () => {
+    const opened = parseOpenedBoard({
+      board: weightRoundInput,
+      adoption: "none",
+      serverVersion: "0.5.0",
+      systemLanguage: "ko",
     });
+    assert.equal(opened.systemLanguage, null);
   });
 
   it("加上版本号之前的工具服务不带版本号，记为 null", () => {
@@ -82,6 +101,7 @@ describe("parseOpenedBoard", () => {
       board: weightRound,
       adoption: "prefilled",
       serverVersion: null,
+      systemLanguage: null,
     });
   });
 
@@ -90,6 +110,7 @@ describe("parseOpenedBoard", () => {
       board: weightRound,
       adoption: "none",
       serverVersion: null,
+      systemLanguage: null,
     });
   });
 

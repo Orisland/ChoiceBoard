@@ -9,11 +9,13 @@ import { isAdoption, parseOpenedBoard, type Adoption, type OpenedBoard } from ".
 import { parseBoard, type Board } from "../src/board.js";
 import { deliverReply, type DeliverResult, type RecordReply, type ReplyTransport } from "../src/deliver.js";
 import { weightRound } from "../src/example-board.js";
+import { resolveLanguage, type Language, type LanguageSetting } from "../src/languages.js";
 import { formatReply, type ReplyDraft } from "../src/reply.js";
 import { RECORD_TOOL_NAME } from "../src/tool-names.js";
 import { isStaleServer, VERSION } from "../src/version.js";
 import { showAdoption } from "./adoption.js";
 import { watchFrameHeight, type FrameHost, type FrameSizer } from "./frame-height.js";
+import { currentLanguage, setLanguage, t } from "./i18n/index.js";
 import { settingsStore, type SettingsStore } from "./settings-store.js";
 import { isTheme, previewTheme, type Theme } from "./theme.js";
 import type { BoardActions, BoardView } from "./view.js";
@@ -174,15 +176,12 @@ function createActions(app: App | null, store: SettingsStore): BoardActions & { 
         current.setStatus(result.message, "warn");
         return;
       case "sent":
-        current.setStatus(skipped ? "已发进对话，会按这段补充继续。" : "已发进对话，会按这段作答继续。", "ok");
+        current.setStatus(skipped ? t().status.sentSupplement : t().status.sentReply, "ok");
         return;
       case "unsent":
         current.showReply(result.text);
         current.focusReply();
-        current.setStatus(
-          app ? "没能发进对话。复制下面的文字，贴回输入框。" : "预览不会送进对话。下面是将要提交的文字。",
-          "warn",
-        );
+        current.setStatus(app ? t().status.unsentHost : t().status.unsentPreview, "warn");
         return;
     }
   }
@@ -199,13 +198,13 @@ function createActions(app: App | null, store: SettingsStore): BoardActions & { 
     }
     busy = true;
     current.setLocked(true);
-    current.setStatus("正在提交…", "idle");
+    current.setStatus(t().status.submitting, "idle");
     const writeRecords = store.current().writeRecords;
     try {
       showOutcome(current, await deliverReply(current.board, draft, transport, new Date(), writeRecords), skipped);
     } catch (error) {
       current.setLocked(false);
-      current.setStatus(error instanceof Error ? error.message : "提交没有完成。", "warn");
+      current.setStatus(error instanceof Error ? error.message : t().status.submitFailed, "warn");
     } finally {
       busy = false;
     }
@@ -216,14 +215,14 @@ function createActions(app: App | null, store: SettingsStore): BoardActions & { 
     try {
       const text = formatReply(view.board, view.collect(false));
       if (await copyText(text)) {
-        view.setStatus("已复制。", "ok");
+        view.setStatus(t().status.copyOk, "ok");
         return;
       }
       view.showReply(text);
       view.focusReply();
-      view.setStatus("复制没成功。文字已选中，按 Ctrl+C。", "warn");
+      view.setStatus(t().status.copyManual, "warn");
     } catch (error) {
-      view.setStatus(error instanceof Error ? error.message : "回答无法整理。", "warn");
+      view.setStatus(error instanceof Error ? error.message : t().status.reorganizeFail, "warn");
     }
   }
 
@@ -242,23 +241,80 @@ function createActions(app: App | null, store: SettingsStore): BoardActions & { 
     },
     onRevise() {
       view?.setLocked(false);
-      view?.setStatus("可以继续改。改完再提交一次。", "idle");
+      view?.setStatus(t().status.reviseHint, "idle");
     },
     onSettingsChange(patch) {
       void store.save(patch).then((saved) => {
-        if (!saved) view?.setStatus("设置没能保存，这次只在这块选择板里生效。", "warn");
+        if (!saved) view?.setStatus(t().status.settingsUnsaved, "warn");
       });
     },
   };
 }
 
-function showBoard(board: Board, app: App | null, banner?: string): BoardView {
+/** 整块选择板和它的生命周期：换语言时整块重画，view 会换新，统一用 getter 取最新。 */
+type BoardHandle = {
+  readonly view: BoardView;
+  /** 工具结果带来系统语言后告知；跟随系统时据此定界面语言、必要时重画。 */
+  setSystemLanguage(system: Language | null): void;
+};
+
+function showBoard(board: Board, app: App | null, banner?: string): BoardHandle {
   const store = settingsStore(app);
   const actions = createActions(app, store);
-  const view = mountBoard(root, board, actions, { banner });
-  actions.use(view);
-  void store.load().then((settings) => view.applySettings(settings));
-  return view;
+  let systemLanguage: Language | null = null;
+  let view: BoardView;
+
+  function buildView(): BoardView {
+    // 界面语言也写到文档的 lang 上，影响字体、断词和屏幕阅读器。
+    document.documentElement.lang = currentLanguage();
+    const next = mountBoard(root, board, actions, {
+      banner,
+      settings: store.current(),
+      systemLanguage,
+      onLanguageChange: (language) => {
+        // 用户在设置里亲手改了语言：重画，并清掉底部那行提示（Q4）。
+        applyLanguage(language);
+        view.setStatus("", "idle");
+      },
+    });
+    actions.use(next);
+    return next;
+  }
+
+  /** 用当前语言整块重画，把作答、锁定、设置面板展开和待复制的回答填回去，滚动位置尽量不变；底部提示重画后清空。 */
+  function relayout(): void {
+    const snapshot = view.snapshot();
+    const scrollY = window.scrollY;
+    view = buildView();
+    view.restore(snapshot);
+    window.scrollTo(0, scrollY);
+  }
+
+  /** 按给定的语言设置和系统语言定界面语言，和眼下用的不一样就换上并整块重画；返回这次是否重画了。 */
+  function applyLanguage(setting: LanguageSetting): boolean {
+    const want = resolveLanguage(setting, systemLanguage);
+    if (want === currentLanguage()) return false;
+    setLanguage(want);
+    relayout();
+    return true;
+  }
+
+  setLanguage(resolveLanguage(store.current().language, systemLanguage));
+  view = buildView();
+  void store.load().then((settings) => {
+    // 语言没变就不重画，只把读回来的其余设置更新进面板；重画过的话状态已经填回，不用再更新。
+    if (!applyLanguage(settings.language)) view.applySettings(settings);
+  });
+
+  return {
+    get view() {
+      return view;
+    },
+    setSystemLanguage(next) {
+      systemLanguage = next;
+      applyLanguage(store.current().language);
+    },
+  };
 }
 
 /** 预览页的采纳方式：地址里写了 adoption=prefilled 或 adoption=submitted 就照它，方便看自动采纳后的样子。 */
@@ -269,47 +325,45 @@ function previewAdoption(params: URLSearchParams): Adoption {
 
 function startPreview(params: URLSearchParams): void {
   applyTheme(previewTheme(params));
-  const view = showBoard(weightRound, null, "这是本地预览。提交只会显示将交给对话的文字。");
-  showAdoption(view, previewAdoption(params));
+  const handle = showBoard(weightRound, null, t().boot.previewBanner);
+  showAdoption(handle.view, previewAdoption(params));
 }
-
-/** 打开结果里的工具服务版本号和界面不一样时，底部的提示。 */
-const STALE_SERVER_NOTICE = "工具服务还是旧版本：在 Cursor 里执行 Developer: Reload Window。";
 
 function startHost(): void {
   // SDK 自带的自动报告报的是整块内容的高度，会盖掉 watchFrameHeight 报的上限。
   const app = new App({ name: "选择板", version: VERSION }, {}, { autoResize: false });
-  let view: BoardView | null = null;
+  let handle: BoardHandle | null = null;
   let frame: FrameSizer | null = null;
   let adoptionShown = false;
 
   /** 只画一次：题目先从工具参数来，参数不完整时等工具结果。 */
-  function mount(board: Board): BoardView {
-    view ??= showBoard(board, app);
-    return view;
+  function mount(board: Board): BoardHandle {
+    handle ??= showBoard(board, app);
+    return handle;
   }
 
   /**
-   * 工具结果带着整轮题目、采纳方式和工具服务的版本号。采纳方式只照做一次，宿主重发结果时不再动用户改过的作答。
-   * 工具服务还是旧版本时，底部的提示换成重新加载窗口的说明：旧服务存不了设置、写不了决策记录。
+   * 工具结果带着整轮题目、采纳方式、系统语言和工具服务的版本号。采纳方式只照做一次，宿主重发结果时不再动用户改过的作答。
+   * 系统语言每次都交给界面，跟随系统时据此定界面语言。工具服务还是旧版本时，底部提示换成重新加载窗口的说明：旧服务存不了设置、写不了决策记录。
    */
   function showResult(content: unknown): void {
     let opened: OpenedBoard;
     try {
       opened = parseOpenedBoard(content);
     } catch (error) {
-      if (!view) showBoot(error instanceof Error ? error.message : "题目无法显示。");
+      if (!handle) showBoot(error instanceof Error ? error.message : t().boot.boardUnavailable);
       return;
     }
     const current = mount(opened.board);
+    current.setSystemLanguage(opened.systemLanguage);
     if (adoptionShown) return;
     adoptionShown = true;
-    showAdoption(current, opened.adoption);
-    if (isStaleServer(opened.serverVersion)) current.setStatus(STALE_SERVER_NOTICE, "warn");
+    showAdoption(current.view, opened.adoption);
+    if (isStaleServer(opened.serverVersion)) current.view.setStatus(t().boot.staleServer, "warn");
   }
 
   app.ontoolinput = (params) => {
-    if (view) return;
+    if (handle) return;
     try {
       mount(parseBoard(argumentsOf(params)));
     } catch {
@@ -318,7 +372,7 @@ function startHost(): void {
   };
   app.ontoolresult = (result) => {
     if (result.isError) {
-      showBoot(textOf(result) || "选择板没有打开。");
+      showBoot(textOf(result) || t().boot.notOpened);
       return;
     }
     if (result.structuredContent) showResult(result.structuredContent);
@@ -337,7 +391,7 @@ function startHost(): void {
       frame = watchFrameHeight(frameHost(app));
     })
     .catch((error: unknown) => {
-      showBoot("选择板没能连上对话。");
+      showBoot(t().boot.notConnected);
       console.error(error);
     });
 }

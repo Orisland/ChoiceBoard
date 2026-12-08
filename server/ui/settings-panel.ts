@@ -1,7 +1,15 @@
-import { LABELS } from "../src/labels.js";
+import {
+  FALLBACK_LANGUAGE,
+  isLanguageSetting,
+  LANGUAGES,
+  NATIVE_NAMES,
+  type Language,
+  type LanguageSetting,
+} from "../src/languages.js";
 import type { BoardSettings, SettingsPatch } from "../src/settings.js";
 import { renderAdoptLimitField } from "./adopt-limit-field.js";
 import { button, el } from "./dom.js";
+import { t } from "./i18n/index.js";
 import { renderTagEditor } from "./tag-editor.js";
 
 /** 设置里用勾选框开关的项，也就是取值为真假的那些。 */
@@ -17,45 +25,18 @@ type ToggleSpec = {
   danger?: boolean;
 };
 
-const TOGGLES: readonly ToggleSpec[] = [
-  { key: "autoScroll", role: "auto-scroll", label: "单选题选好后自动滚到下一题" },
-  {
-    key: "enterAdvance",
-    role: "enter-advance",
-    label: "文本框里按 Enter 跳到下一个框",
-    help: "最后一个框按 Enter 提交，Ctrl+Enter 换行。关掉后 Enter 照常换行。",
-  },
-  {
-    key: "mirrorRight",
-    role: "mirror-right",
-    label: "右置模式",
-    help: "答法那排按钮、标签行和底部按钮都靠右排。",
-  },
-  {
-    key: "markLastTouch",
-    role: "mark-last-touch",
-    label: "标出最后一次选择或编辑的地方",
-    help: "最后点过的按钮、方案，或最后写过字的文本框，带一圈淡蓝色外框。",
-  },
-  {
-    key: "writeRecords",
-    role: "write-records",
-    label: "提交后把作答写进决策记录",
-    help: "把这一轮的题目、你的作答和原因追加到当前工作区的 docs/decisions，有「需要实测」的题另写一份待验证清单。关掉后都不写，模型也不会补写。",
-  },
-  {
-    key: "autoAdopt",
-    role: "auto-adopt",
-    label: LABELS.autoAdopt,
-    help: "危险选项：打开选择板时直接选上全部建议并交给模型，不经你过目。只在任务很简单、或不想再答题时打开。勾选后从下一块选择板开始生效，之后的对话里也一样，直到连续自动交满下面的轮数时自动关掉；有题没给建议时，只替你选上有建议的题，其余等你来答。",
-    danger: true,
-  },
-];
-
-/** 不能开关的键盘用法，放在开关下面。 */
-const KEY_NOTE = "点到某题后按数字键 1 到 6 选方案。";
-
-const PANEL_LABEL = "设置";
+/** 「设置」里的开关清单，文案按当前语言取。 */
+function toggleSpecs(): readonly ToggleSpec[] {
+  const s = t().settings;
+  return [
+    { key: "autoScroll", role: "auto-scroll", label: s.autoScroll },
+    { key: "enterAdvance", role: "enter-advance", label: s.enterAdvance, help: s.enterAdvanceHelp },
+    { key: "mirrorRight", role: "mirror-right", label: s.mirrorRight, help: s.mirrorRightHelp },
+    { key: "markLastTouch", role: "mark-last-touch", label: s.markLastTouch, help: s.markLastTouchHelp },
+    { key: "writeRecords", role: "write-records", label: s.writeRecords, help: s.writeRecordsHelp },
+    { key: "autoAdopt", role: "auto-adopt", label: t().answer.autoAdopt, help: s.autoAdoptHelp, danger: true },
+  ];
+}
 
 const PANEL_ID = "board-settings";
 
@@ -66,6 +47,8 @@ export type SettingsPanel = {
   readonly element: HTMLElement;
   /** 把外面读到的设置填进面板，不触发 onChange。 */
   apply(settings: BoardSettings): void;
+  /** 展开或收起设置。换语言整块重画后，用它恢复之前的展开状态。 */
+  setOpen(open: boolean): void;
 };
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -103,18 +86,15 @@ function gearIcon(): SVGSVGElement {
 }
 
 /** 小齿轮：点一下展开设置，再点收起。展开时 aria-expanded 为 true，样式表据此给齿轮加淡绿光。 */
-function renderGearToggle(panel: HTMLElement): HTMLButtonElement {
+function renderGearToggle(panel: HTMLElement, onToggle: () => void): HTMLButtonElement {
   const toggle = button("settings-toggle", "", "settings-toggle");
-  toggle.title = PANEL_LABEL;
-  toggle.setAttribute("aria-label", PANEL_LABEL);
+  const panelLabel = t().settings.panelLabel;
+  toggle.title = panelLabel;
+  toggle.setAttribute("aria-label", panelLabel);
   toggle.setAttribute("aria-controls", panel.id);
   toggle.setAttribute("aria-expanded", "false");
   toggle.append(gearIcon());
-  toggle.addEventListener("click", () => {
-    const open = panel.hidden;
-    panel.hidden = !open;
-    toggle.setAttribute("aria-expanded", open ? "true" : "false");
-  });
+  toggle.addEventListener("click", onToggle);
   return toggle;
 }
 
@@ -128,15 +108,49 @@ function renderToggle(spec: ToggleSpec): { label: HTMLLabelElement; input: HTMLI
   return { label, input };
 }
 
+/** 语言下拉：第一项「跟随系统（当前系统语言）」，其余按各语言的本族写法列出。改了只交出 language 一项。 */
+function renderLanguageField(
+  current: LanguageSetting,
+  systemLanguage: Language | null,
+  onChange: (language: LanguageSetting) => void,
+): { element: HTMLLabelElement; select: HTMLSelectElement } {
+  const select = el("select");
+  select.dataset.role = "language";
+  const follow = el("option");
+  follow.value = "system";
+  follow.textContent = t().settings.followSystem(NATIVE_NAMES[systemLanguage ?? FALLBACK_LANGUAGE]);
+  select.append(follow);
+  for (const code of LANGUAGES) {
+    const option = el("option");
+    option.value = code;
+    option.textContent = NATIVE_NAMES[code];
+    select.append(option);
+  }
+  select.value = current;
+  select.addEventListener("change", () => {
+    if (isLanguageSetting(select.value)) onChange(select.value);
+  });
+  const field = el("label", "setting setting-language");
+  field.append(el("span", undefined, t().settings.languageLabel), select);
+  return { element: field, select };
+}
+
 /** 选择板的「设置」，平时收起，只露出小齿轮。用户改了哪一项，就只交出那一项。 */
 export function renderSettingsPanel(
   settings: BoardSettings,
+  systemLanguage: Language | null,
   onChange: (patch: SettingsPatch) => void,
 ): SettingsPanel {
   const element = el("div", "settings");
   element.id = PANEL_ID;
   element.hidden = true;
-  const toggles = TOGGLES.map((spec) => {
+  const toggle = renderGearToggle(element, () => setOpen(Boolean(element.hidden)));
+  function setOpen(open: boolean): void {
+    element.hidden = !open;
+    toggle.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  const languageField = renderLanguageField(settings.language, systemLanguage, (language) => onChange({ language }));
+  const toggles = toggleSpecs().map((spec) => {
     const { label, input } = renderToggle(spec);
     input.addEventListener("change", () => {
       const patch: SettingsPatch = {};
@@ -151,9 +165,16 @@ export function renderSettingsPanel(
     toggles.filter(({ spec }) => Boolean(spec.danger) === danger).map(({ label }) => label);
   const dangerZone = el("div", "setting-group is-danger");
   dangerZone.append(...labels(true), limitField.element);
-  element.append(...labels(false), el("p", "settings-note", KEY_NOTE), tagEditor.element, dangerZone);
+  element.append(
+    languageField.element,
+    ...labels(false),
+    el("p", "settings-note", t().settings.keyNote),
+    tagEditor.element,
+    dangerZone,
+  );
 
   const apply = (next: BoardSettings): void => {
+    languageField.select.value = next.language;
     toggles.forEach(({ spec, input }) => {
       input.checked = next[spec.key];
     });
@@ -161,5 +182,5 @@ export function renderSettingsPanel(
     limitField.apply(next.autoAdoptLimit);
   };
   apply(settings);
-  return { toggle: renderGearToggle(element), element, apply };
+  return { toggle, element, apply, setOpen };
 }

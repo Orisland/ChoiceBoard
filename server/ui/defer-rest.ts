@@ -4,10 +4,10 @@
  * CONFIRM_WINDOW_MS 内再点一下才全部清空并改成先不定。后面都没答过、或只点着先不定时，点一下就改。
  * 改完焦点留在点「!」的那题，数字键接着作用在它上面。同一时间只有一个「!」在等确认。
  */
-import { LABELS } from "../src/labels.js";
 import { answerHasContent, isBareDeferred } from "../src/reply.js";
 import { deferCard, readAnswer, setDeferRestArmed } from "./card.js";
 import { CONFIRM_WINDOW_MS, createConfirmStep } from "./confirm-step.js";
+import { t } from "./i18n/index.js";
 import type { StatusLine } from "./status-line.js";
 
 /** 点一下「!」的结果：armed 是开始等第二下，作答没动；deferred 是后面的题已经改成先不定；none 是这题后面没有题。 */
@@ -54,11 +54,8 @@ export function createDeferRest(cards: readonly HTMLElement[], status: StatusLin
     armedCard = card;
     confirm.press();
     const seconds = CONFIRM_WINDOW_MS / 1_000;
-    status.show(
-      `${idList(losing)} 已有作答，会被清掉。${seconds} 秒内再点一下「${LABELS.confirmClear}」，把 ${idList(rest)} 改成先不定。`,
-      "warn",
-      "defer-rest",
-    );
+    const m = t();
+    status.show(m.deferRest.armStatus(idList(losing), seconds, m.answer.confirmClear, idList(rest)), "warn", "defer-rest");
     return "armed";
   }
 
@@ -66,7 +63,8 @@ export function createDeferRest(cards: readonly HTMLElement[], status: StatusLin
   function apply(card: HTMLElement, rest: readonly HTMLElement[]): DeferRestOutcome {
     rest.forEach((node) => deferCard(node));
     card.focus({ preventScroll: true });
-    status.show(`已把 ${idList(rest)} 改成先不定。在 ${card.dataset.questionId ?? "这题"} 写下为什么偏了，再提交。`, "idle");
+    const m = t();
+    status.show(m.deferRest.appliedStatus(idList(rest), card.dataset.questionId ?? m.deferRest.thisQuestion), "idle");
     return "deferred";
   }
 

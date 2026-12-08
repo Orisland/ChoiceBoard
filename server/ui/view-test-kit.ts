@@ -3,17 +3,22 @@
  * happy-dom 不排版，滚动相关的测试用 stubLayout、stubPage 摆出元素位置并接住滚动。
  */
 import assert from "node:assert/strict";
-import { after, before, type TestContext } from "node:test";
+import { after, before, beforeEach, type TestContext } from "node:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import type { Board } from "../src/board.js";
 import { weightRound } from "../src/example-board.js";
 import type { SettingsPatch } from "../src/settings.js";
+import { setLanguage } from "./i18n/index.js";
 import { mountBoard, type BoardActions, type BoardOptions, type BoardView } from "./view.js";
 
 /** 在这个测试文件里装上 happy-dom 的全局 DOM，跑完再卸掉。每个界面测试文件开头调用一次。 */
 export function useDom(): void {
   before(() => {
     GlobalRegistrator.register();
+  });
+  beforeEach(() => {
+    // 界面默认语言是回退语言（English）。测试文案是中文，所以每个用例前都设回简体中文。
+    setLanguage("zh-CN");
   });
   after(async () => {
     await GlobalRegistrator.unregister();

@@ -1,6 +1,6 @@
-import { LABELS } from "../src/labels.js";
-import { checkNewTag, MAX_TAG_LENGTH, MAX_TAGS } from "../src/tags.js";
+import { checkNewTag, MAX_TAG_LENGTH, MAX_TAGS, type TagRejection } from "../src/tags.js";
 import { button, el } from "./dom.js";
+import { t } from "./i18n/index.js";
 
 export type TagEditor = {
   readonly element: HTMLElement;
@@ -8,16 +8,30 @@ export type TagEditor = {
   apply(tags: readonly string[]): void;
 };
 
-const HELP =
-  `每题的答法按钮下面会多一排「${LABELS.tags}」。点上的标签写进作答和决策记录，例如 #重要；` +
-  `模型会当作你对这题的态度参考，但不改变选择。最多 ${MAX_TAGS} 个，每个最多 ${MAX_TAG_LENGTH} 个字，不能有空格或 #。`;
+/** 新标签被挡下的原因，按当前语言写成提示。 */
+function tagNoticeText(reason: TagRejection): string {
+  const notices = t().tagEditor.notices;
+  switch (reason.code) {
+    case "empty":
+      return notices.empty;
+    case "tooMany":
+      return notices.tooMany(MAX_TAGS);
+    case "tooLong":
+      return notices.tooLong(MAX_TAG_LENGTH);
+    case "badChars":
+      return notices.badChars;
+    case "duplicate":
+      return notices.duplicate(reason.tag);
+  }
+}
 
 function renderChip(tag: string): HTMLElement {
   const chip = el("span", "tag-chip");
   const remove = button("tag-remove", "×", "tag-remove");
   remove.dataset.tag = tag;
-  remove.title = `删掉标签「${tag}」`;
-  remove.setAttribute("aria-label", `删掉标签「${tag}」`);
+  const label = t().tagEditor.removeTag(tag);
+  remove.title = label;
+  remove.setAttribute("aria-label", label);
   chip.append(el("span", undefined, `#${tag}`), remove);
   return chip;
 }
@@ -26,9 +40,9 @@ function renderNameInput(): HTMLInputElement {
   const input = el("input");
   input.type = "text";
   input.maxLength = MAX_TAG_LENGTH;
-  input.placeholder = "新标签，例如 重要";
+  input.placeholder = t().tagEditor.namePlaceholder;
   input.dataset.role = "tag-name";
-  input.setAttribute("aria-label", "新标签");
+  input.setAttribute("aria-label", t().tagEditor.nameAria);
   return input;
 }
 
@@ -37,14 +51,20 @@ export function renderTagEditor(initial: readonly string[], onChange: (tags: str
   let tags = [...initial];
   const list = el("div", "tag-list");
   const input = renderNameInput();
-  const add = button("ghost tag-add-button", "添加", "tag-add");
+  const add = button("ghost tag-add-button", t().tagEditor.addButton, "tag-add");
   const form = el("div", "tag-add");
   form.append(input, add);
   const notice = el("p", "tag-notice");
   notice.setAttribute("aria-live", "polite");
   notice.hidden = true;
   const element = el("div", "tag-editor");
-  element.append(el("p", "tag-editor-title", LABELS.customTags), el("p", "tag-editor-help", HELP), list, form, notice);
+  element.append(
+    el("p", "tag-editor-title", t().answer.customTags),
+    el("p", "tag-editor-help", t().tagEditor.help(t().answer.tags, MAX_TAGS, MAX_TAG_LENGTH)),
+    list,
+    form,
+    notice,
+  );
 
   function showNotice(message: string | null): void {
     notice.textContent = message ?? "";
@@ -65,7 +85,7 @@ export function renderTagEditor(initial: readonly string[], onChange: (tags: str
   function addFromInput(): void {
     const checked = checkNewTag(input.value, tags);
     if (!checked.ok) {
-      showNotice(checked.reason);
+      showNotice(tagNoticeText(checked.reason));
       return;
     }
     input.value = "";

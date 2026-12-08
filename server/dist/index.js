@@ -26760,7 +26760,7 @@ function visit(schema, fnOrHandlers) {
     return h ? h(node2, rewritten) : node2;
   };
   const cache = /* @__PURE__ */ new Map();
-  function run(s) {
+  function run2(s) {
     const cached2 = cache.get(s);
     if (cached2 === RESOLVING) {
       return new $ZodLazy({
@@ -26786,21 +26786,21 @@ function visit(schema, fnOrHandlers) {
         let changed = false;
         const newShape = {};
         for (const k of keys) {
-          const mapped = run(oldShape[k]);
+          const mapped = run2(oldShape[k]);
           if (mapped !== oldShape[k])
             changed = true;
           newShape[k] = mapped;
         }
         let newCatchall = def.catchall;
         if (def.catchall) {
-          newCatchall = run(def.catchall);
+          newCatchall = run2(def.catchall);
           if (newCatchall !== def.catchall)
             changed = true;
         }
         return changed ? clone(s, { ...def, shape: newShape, catchall: newCatchall }) : s;
       }
       case "array": {
-        const mapped = run(def.element);
+        const mapped = run2(def.element);
         return mapped === def.element ? s : clone(s, { ...def, element: mapped });
       }
       case "tuple": {
@@ -26808,14 +26808,14 @@ function visit(schema, fnOrHandlers) {
         let changed = false;
         const newItems = [];
         for (const item2 of oldItems) {
-          const mapped = run(item2);
+          const mapped = run2(item2);
           if (mapped !== item2)
             changed = true;
           newItems.push(mapped);
         }
         let newRest = def.rest;
         if (def.rest) {
-          newRest = run(def.rest);
+          newRest = run2(def.rest);
           if (newRest !== def.rest)
             changed = true;
         }
@@ -26823,12 +26823,12 @@ function visit(schema, fnOrHandlers) {
       }
       case "record":
       case "map": {
-        const newKey = run(def.keyType);
-        const newVal = run(def.valueType);
+        const newKey = run2(def.keyType);
+        const newVal = run2(def.valueType);
         return newKey === def.keyType && newVal === def.valueType ? s : clone(s, { ...def, keyType: newKey, valueType: newVal });
       }
       case "set": {
-        const newVal = run(def.valueType);
+        const newVal = run2(def.valueType);
         return newVal === def.valueType ? s : clone(s, { ...def, valueType: newVal });
       }
       case "union": {
@@ -26836,7 +26836,7 @@ function visit(schema, fnOrHandlers) {
         let changed = false;
         const newOptions = [];
         for (const opt of oldOptions) {
-          const mapped = run(opt);
+          const mapped = run2(opt);
           if (mapped !== opt)
             changed = true;
           newOptions.push(mapped);
@@ -26844,8 +26844,8 @@ function visit(schema, fnOrHandlers) {
         return changed ? clone(s, { ...def, options: newOptions }) : s;
       }
       case "intersection": {
-        const newLeft = run(def.left);
-        const newRight = run(def.right);
+        const newLeft = run2(def.left);
+        const newRight = run2(def.right);
         return newLeft === def.left && newRight === def.right ? s : clone(s, { ...def, left: newLeft, right: newRight });
       }
       case "optional":
@@ -26857,23 +26857,23 @@ function visit(schema, fnOrHandlers) {
       case "nonoptional":
       case "promise":
       case "success": {
-        const newInner = run(def.innerType);
+        const newInner = run2(def.innerType);
         return newInner === def.innerType ? s : clone(s, { ...def, innerType: newInner });
       }
       case "pipe": {
-        const newIn = run(def.in);
-        const newOut = run(def.out);
+        const newIn = run2(def.in);
+        const newOut = run2(def.out);
         return newIn === def.in && newOut === def.out ? s : clone(s, { ...def, in: newIn, out: newOut });
       }
       case "function": {
-        const newInput = run(def.input);
-        const newOutput = run(def.output);
+        const newInput = run2(def.input);
+        const newOutput = run2(def.output);
         return newInput === def.input && newOutput === def.output ? s : clone(s, { ...def, input: newInput, output: newOutput });
       }
       case "lazy": {
         const original = def.getter;
         const { _cachedInner, ...rest } = def;
-        return clone(s, { ...rest, getter: () => run(original()) });
+        return clone(s, { ...rest, getter: () => run2(original()) });
       }
       // A leaf by choice: `parts` are regex fragments, not data positions.
       case "template_literal":
@@ -26904,7 +26904,7 @@ function visit(schema, fnOrHandlers) {
       }
     }
   }
-  return run(schema);
+  return run2(schema);
 }
 
 // node_modules/zod/v4/classic/deep-partial.js
@@ -36792,23 +36792,16 @@ function checkBoard(board) {
   return { ...board, questions };
 }
 
+// src/languages.ts
+var LANGUAGES = ["zh-CN", "zh-TW", "en", "ja", "fr", "de"];
+var LANGUAGE_SETTINGS = ["system", ...LANGUAGES];
+
 // src/labels.ts
-var CUSTOM_HEAD = "\u90FD\u4E0D\u5408\u9002";
-var CUSTOM_TAIL = "\uFF0C\u81EA\u5DF1\u5199";
 var LABELS = {
-  custom: `${CUSTOM_HEAD}${CUSTOM_TAIL}`,
-  customHead: CUSTOM_HEAD,
-  customTail: CUSTOM_TAIL,
   ask: "\u6709\u7591\u95EE",
   verify: "\u9700\u8981\u5B9E\u6D4B",
-  deferred: "\u8FD9\u9898\u5148\u4E0D\u5B9A",
-  confirmClear: "\u786E\u8BA4\u6E05\u7A7A",
-  adoptRest: "\u5269\u4F59\u5168\u90E8\u91C7\u7EB3",
-  supplement: "\u8FD9\u8F6E\u8FD8\u60F3\u8865\u5145\u7684\u8BDD",
-  skip: "\u53EA\u53D1\u8865\u5145\uFF0C\u8FD9\u8F6E\u5148\u4E0D\u7B54",
   autoAdopt: "\u81EA\u52A8\u91C7\u7EB3\u5EFA\u8BAE\u5E76\u63D0\u4EA4",
-  tags: "\u6807\u7B7E",
-  customTags: "\u81EA\u5B9A\u4E49\u6807\u7B7E"
+  tags: "\u6807\u7B7E"
 };
 
 // src/tags.ts
@@ -36888,19 +36881,6 @@ function findGap(board, draft) {
     return draft.supplement.trim() ? null : { kind: "skip" };
   }
   return questionGaps(board, draft)[0] ?? null;
-}
-function gapMessage(gap) {
-  if (gap.kind === "skip") {
-    return `\u53EA\u53D1\u8865\u5145\u65F6\uFF0C\u5148\u5728\u300C${LABELS.supplement}\u300D\u91CC\u5199\u70B9\u5185\u5BB9\u3002`;
-  }
-  switch (gap.missing) {
-    case "custom":
-      return `${gap.questionId} \u9009\u4E86\u300C${LABELS.custom}\u300D\uFF0C\u8FD8\u6CA1\u5199\u51B3\u5B9A\u3002`;
-    case "ask":
-      return `${gap.questionId} \u70B9\u4E86\u300C${LABELS.ask}\u300D\uFF0C\u8FD8\u6CA1\u5199\u60F3\u95EE\u7684\u3002`;
-    case "answer":
-      return `\u8FD8\u6709\u9898\u76EE\u6CA1\u7B54\uFF1A${gap.questionId}\u3002\u70B9\u4E00\u4E2A\u65B9\u6848\uFF0C\u6216\u6362\u4E00\u79CD\u7B54\u6CD5\u3002`;
-  }
 }
 function optionOrdinal(question, optionId) {
   const index = question.options.findIndex((option) => option.id === optionId);
@@ -36994,7 +36974,12 @@ function recommendedDraft(board) {
     }))
   };
 }
-var openedBoardSchema = external_exports.object({ board: external_exports.unknown(), adoption: external_exports.enum(ADOPTIONS), serverVersion: external_exports.string().optional() }).strict();
+var openedBoardSchema = external_exports.object({
+  board: external_exports.unknown(),
+  adoption: external_exports.enum(ADOPTIONS),
+  serverVersion: external_exports.string().optional(),
+  systemLanguage: external_exports.string().nullable().optional()
+}).strict();
 
 // src/record-format.ts
 var DECISIONS_DIR = "docs/decisions";
@@ -37171,7 +37156,9 @@ var settingsShape = {
    */
   autoAdoptLimit: external_exports.number().int().min(ADOPT_LIMIT_RANGE.min).max(ADOPT_LIMIT_RANGE.max),
   /** 用户自己加的标签。每题都能点，点上的写进作答和决策记录。改的时候整份替换。 */
-  tags: tagListSchema
+  tags: tagListSchema,
+  /** 界面语言。system 跟随系统显示语言，认不出时回退默认语言；其余是具体语言。由界面在渲染时读取。 */
+  language: external_exports.enum(LANGUAGE_SETTINGS)
 };
 var settingsSchema = external_exports.object(settingsShape).strict();
 var DEFAULT_SETTINGS = {
@@ -37182,7 +37169,8 @@ var DEFAULT_SETTINGS = {
   writeRecords: true,
   autoAdopt: false,
   autoAdoptLimit: 3,
-  tags: []
+  tags: [],
+  language: "system"
 };
 var settingsPatchSchema = settingsSchema.partial().strict();
 var storedSchema = external_exports.object(settingsShape).partial();
@@ -37217,6 +37205,53 @@ async function updateSettings(file2, patch) {
   return next;
 }
 
+// src/system-language.ts
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+var run = promisify(execFile);
+var SINGLE_TAG_LANGUAGES = Object.fromEntries(
+  LANGUAGES.filter((language) => !language.includes("-")).map((language) => [language, language])
+);
+var TRADITIONAL = ["hant", "tw", "hk", "mo"];
+function matchLanguage(tag) {
+  const parts = tag.trim().toLowerCase().split(/[-_]/).filter(Boolean);
+  const primary = parts[0];
+  if (!primary) return null;
+  if (primary === "zh") {
+    return parts.slice(1).some((part) => TRADITIONAL.includes(part)) ? "zh-TW" : "zh-CN";
+  }
+  return SINGLE_TAG_LANGUAGES[primary] ?? null;
+}
+function firstLanguageTag(stdout) {
+  const match = stdout.match(/REG_(?:MULTI_)?SZ\s+(.+)/);
+  if (!match) return null;
+  const first = match[1].trim().split(/\\0|\s+/).filter(Boolean)[0];
+  return first ?? null;
+}
+async function queryRegistry(key, name) {
+  try {
+    const { stdout } = await run("reg.exe", ["query", key, "/v", name], { windowsHide: true });
+    return firstLanguageTag(stdout);
+  } catch {
+    return null;
+  }
+}
+async function readPreferredUILanguage() {
+  const sources = [
+    ["HKCU\\Control Panel\\Desktop", "PreferredUILanguages"],
+    ["HKCU\\Control Panel\\Desktop\\MuiCached", "MachinePreferredUILanguages"]
+  ];
+  for (const [key, name] of sources) {
+    const tag = await queryRegistry(key, name);
+    if (tag) return tag;
+  }
+  return null;
+}
+async function detectSystemLanguage() {
+  const tag = await readPreferredUILanguage();
+  return tag ? matchLanguage(tag) : null;
+}
+
 // src/tool-names.ts
 var PRESENT_TOOL_NAME = "present_choice_board";
 var RECORD_TOOL_NAME = "record_choice_board";
@@ -37225,7 +37260,7 @@ var SETTINGS_TOOL_NAME = "choice_board_settings";
 // package.json
 var package_default = {
   name: "choice-board-server",
-  version: "0.4.2",
+  version: "0.5.0",
   private: true,
   type: "module",
   engines: {
@@ -37237,7 +37272,7 @@ var package_default = {
     "build:ui": "vite build",
     "build:server": "esbuild src/main.ts --bundle --platform=node --format=esm --outfile=dist/index.js",
     build: "npm run build:manifest && npm run build:ui && npm run build:server",
-    test: "tsx --test src/board.test.ts src/reply.test.ts src/deliver.test.ts src/record-format.test.ts src/record-writer.test.ts src/workspace-root.test.ts src/settings.test.ts src/settings-store.test.ts src/adoption.test.ts src/tags.test.ts src/version.test.ts ui/navigation.test.ts ui/jump-nav.test.ts ui/confirm-step.test.ts ui/restart-button.test.ts ui/status-line.test.ts ui/gap-highlight.test.ts ui/last-touch.test.ts ui/adopt-limit-field.test.ts ui/settings-store.test.ts ui/frame-height.test.ts ui/view-answer.test.ts ui/view-submit.test.ts ui/view-navigation.test.ts ui/view-settings.test.ts ui/view-defer-rest.test.ts ui/adoption.test.ts",
+    test: "tsx --test src/board.test.ts src/reply.test.ts src/deliver.test.ts src/record-format.test.ts src/record-writer.test.ts src/workspace-root.test.ts src/settings.test.ts src/settings-store.test.ts src/adoption.test.ts src/tags.test.ts src/version.test.ts src/languages.test.ts src/system-language.test.ts ui/navigation.test.ts ui/jump-nav.test.ts ui/confirm-step.test.ts ui/restart-button.test.ts ui/status-line.test.ts ui/gap-highlight.test.ts ui/last-touch.test.ts ui/adopt-limit-field.test.ts ui/settings-store.test.ts ui/frame-height.test.ts ui/view-answer.test.ts ui/view-submit.test.ts ui/view-navigation.test.ts ui/view-settings.test.ts ui/view-defer-rest.test.ts ui/adoption.test.ts",
     "test:server": "tsx --test src/server.integration.test.ts",
     check: "npm run build && npm test && npm run test:server"
   },
@@ -37297,6 +37332,7 @@ var settingsToolSchema = external_exports.object({
 }).strict();
 var FALLBACK_HTML = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>\u9009\u62E9\u677F</title><p>\u9009\u62E9\u677F\u754C\u9762\u8FD8\u6CA1\u6709\u6784\u5EFA\u3002\u5728 server \u76EE\u5F55\u8FD0\u884C npm run build\u3002</p>`;
 var ADOPTED_HEADING = "\u9009\u62E9\u677F\u5DF2\u6309\u7528\u6237\u7684\u8BBE\u7F6E\u81EA\u52A8\u91C7\u7EB3\u5EFA\u8BAE";
+var INCOMPLETE_NOTICE = "\u4F5C\u7B54\u8FD8\u6CA1\u7B54\u5B8C\uFF0C\u8BF7\u5728\u9009\u62E9\u677F\u91CC\u8865\u9F50\u540E\u518D\u63D0\u4EA4\u3002";
 var SERVER_INSTRUCTIONS = [
   "\u6BCF\u4E00\u8F6E\u8981\u7528\u6237\u5728\u65B9\u6848\u91CC\u62CD\u677F\u65F6\uFF0C\u90FD\u8C03\u7528 present_choice_board\uFF0C\u5305\u62EC\u521A\u6536\u5230\u4F5C\u7B54\u3001\u8981\u95EE\u4E0B\u4E00\u8F6E\u7684\u65F6\u5019\u3002\u5DF2\u6253\u5F00\u7684\u4F1A\u8BDD\u540C\u6837\u5982\u6B64\u3002",
   `\u8C03\u7528\u540E\u7ACB\u5373\u7ED3\u675F\u672C\u8F6E\uFF0C\u7B49\u7528\u6237\u5728\u9009\u62E9\u677F\u91CC\u63D0\u4EA4\u3002\u4F5C\u7B54\u4F1A\u4F5C\u4E3A\u7528\u6237\u7684\u4E0B\u4E00\u6761\u6D88\u606F\u53D1\u6765\uFF0C\u5F00\u5934\u662F\u300C${ANSWER_HEADING}\u300D\u3002`,
@@ -37392,7 +37428,8 @@ function registerPresentTool(server, settingsPath, now, autoRounds) {
       if (adoption === "paused") await switchOffAutoAdopt(settingsPath);
       if (adoption === "submitted") autoRounds.count += 1;
       const text = adoption === "submitted" ? await submitAdopted(server, settings, board, now()) : openedMessage(board);
-      const opened = { board, adoption, serverVersion: VERSION };
+      const systemLanguage = await detectSystemLanguage();
+      const opened = { board, adoption, serverVersion: VERSION, systemLanguage };
       return { content: [{ type: "text", text }], structuredContent: opened };
     }
   );
@@ -37428,7 +37465,7 @@ function registerRecordTool(server, settingsPath, now, autoRounds) {
         return recordResult({ accepted: false, message });
       }
       const gap = findGap(board, args.draft);
-      if (gap) return recordResult({ accepted: false, message: gapMessage(gap) });
+      if (gap) return recordResult({ accepted: false, message: INCOMPLETE_NOTICE });
       autoRounds.count = 0;
       const outcome = await recordRound(server, await readSettings(settingsPath), board, args.draft, now());
       return recordResult({ accepted: true, text: answerMessage(board, args.draft, recordNote(outcome)) });

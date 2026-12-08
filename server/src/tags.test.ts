@@ -17,22 +17,22 @@ describe("checkNewTag", () => {
     assert.deepEqual(checkNewTag("#回头再看", ["重要"]), { ok: true, tag: "回头再看" });
   });
 
-  it("空的、太长的、带空格或井号的、重复的都不收，并说明原因", () => {
-    assert.deepEqual(checkNewTag("  ", []), { ok: false, reason: "先写标签名。" });
-    assert.deepEqual(checkNewTag("#", []), { ok: false, reason: "先写标签名。" });
+  it("空的、太长的、带空格或井号的、重复的都不收，并给出原因码", () => {
+    assert.deepEqual(checkNewTag("  ", []), { ok: false, reason: { code: "empty" } });
+    assert.deepEqual(checkNewTag("#", []), { ok: false, reason: { code: "empty" } });
     assert.deepEqual(checkNewTag("长".repeat(MAX_TAG_LENGTH + 1), []), {
       ok: false,
-      reason: `标签最多 ${MAX_TAG_LENGTH} 个字。`,
+      reason: { code: "tooLong" },
     });
-    assert.deepEqual(checkNewTag("回头 再看", []), { ok: false, reason: "标签里不能有空格或 #。" });
-    assert.deepEqual(checkNewTag("重#要", []), { ok: false, reason: "标签里不能有空格或 #。" });
-    assert.deepEqual(checkNewTag("重要", ["重要"]), { ok: false, reason: "已经有「重要」了。" });
+    assert.deepEqual(checkNewTag("回头 再看", []), { ok: false, reason: { code: "badChars" } });
+    assert.deepEqual(checkNewTag("重#要", []), { ok: false, reason: { code: "badChars" } });
+    assert.deepEqual(checkNewTag("重要", ["重要"]), { ok: false, reason: { code: "duplicate", tag: "重要" } });
   });
 
   it("存满后不再收", () => {
     assert.deepEqual(checkNewTag("再来一个", full), {
       ok: false,
-      reason: `最多 ${MAX_TAGS} 个标签，先删掉一个再加。`,
+      reason: { code: "tooMany" },
     });
   });
 

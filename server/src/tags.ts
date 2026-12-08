@@ -22,18 +22,26 @@ export function formatTags(tags: readonly string[]): string {
   return [...new Set(tags)].map((tag) => `#${tag}`).join(" ");
 }
 
-export type TagCheck = { ok: true; tag: string } | { ok: false; reason: string };
+/** 新标签被挡下的原因。界面按当前语言把它转成提示文字。 */
+export type TagRejection =
+  | { code: "empty" }
+  | { code: "tooMany" }
+  | { code: "tooLong" }
+  | { code: "badChars" }
+  | { code: "duplicate"; tag: string };
+
+export type TagCheck = { ok: true; tag: string } | { ok: false; reason: TagRejection };
 
 /**
  * 检查用户要新加的标签。去掉首尾空白和开头的井号后，不能为空、不能太长、不能带空白或井号，
- * 也不能和已有的重复；已经存满时不再收。
+ * 也不能和已有的重复；已经存满时不再收。挡下时返回原因码，文字由界面按语言生成。
  */
 export function checkNewTag(input: string, existing: readonly string[]): TagCheck {
   const tag = input.trim().replace(/^#+/u, "");
-  if (!tag) return { ok: false, reason: "先写标签名。" };
-  if (existing.length >= MAX_TAGS) return { ok: false, reason: `最多 ${MAX_TAGS} 个标签，先删掉一个再加。` };
-  if (tag.length > MAX_TAG_LENGTH) return { ok: false, reason: `标签最多 ${MAX_TAG_LENGTH} 个字。` };
-  if (!TAG_PATTERN.test(tag)) return { ok: false, reason: "标签里不能有空格或 #。" };
-  if (existing.includes(tag)) return { ok: false, reason: `已经有「${tag}」了。` };
+  if (!tag) return { ok: false, reason: { code: "empty" } };
+  if (existing.length >= MAX_TAGS) return { ok: false, reason: { code: "tooMany" } };
+  if (tag.length > MAX_TAG_LENGTH) return { ok: false, reason: { code: "tooLong" } };
+  if (!TAG_PATTERN.test(tag)) return { ok: false, reason: { code: "badChars" } };
+  if (existing.includes(tag)) return { ok: false, reason: { code: "duplicate", tag } };
   return { ok: true, tag };
 }

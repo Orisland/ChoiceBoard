@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { parseBoard, type Board } from "./board.js";
+import { isLanguage, type Language } from "./languages.js";
 import { emptyAnswer, emptyReply, type ReplyDraft } from "./reply.js";
 import type { BoardSettings } from "./settings.js";
 
@@ -41,22 +42,39 @@ export function recommendedDraft(board: Board): ReplyDraft {
 }
 
 /**
- * 打开选择板的工具结果里交给界面的内容：整轮题目、工具服务定下的采纳方式，以及工具服务的版本号。
- * 界面拿版本号认出 Cursor 还在跑旧的工具服务。
+ * 打开选择板的工具结果里交给界面的内容：整轮题目、采纳方式、工具服务的版本号，以及检测到的系统语言。
+ * 界面拿版本号认出 Cursor 还在跑旧的工具服务；系统语言在「跟随系统」时用，认不出或旧服务没带时为 null。
  */
-export type OpenedBoard = { board: Board; adoption: Adoption; serverVersion: string | null };
+export type OpenedBoard = {
+  board: Board;
+  adoption: Adoption;
+  serverVersion: string | null;
+  systemLanguage: Language | null;
+};
 
 const openedBoardSchema = z
-  .object({ board: z.unknown(), adoption: z.enum(ADOPTIONS), serverVersion: z.string().optional() })
+  .object({
+    board: z.unknown(),
+    adoption: z.enum(ADOPTIONS),
+    serverVersion: z.string().optional(),
+    systemLanguage: z.string().nullable().optional(),
+  })
   .strict();
 
 /**
- * 读打开选择板的工具结果。旧版工具服务只交整轮题目，按 none 处理；没带版本号时记为 null。
+ * 读打开选择板的工具结果。旧版工具服务只交整轮题目，按 none 处理；没带版本号或系统语言时记为 null。
  * 题目不合规时抛出 BoardInputError。
  */
 export function parseOpenedBoard(input: unknown): OpenedBoard {
   const opened = openedBoardSchema.safeParse(input);
-  if (!opened.success) return { board: parseBoard(input), adoption: "none", serverVersion: null };
-  const { board, adoption, serverVersion = null } = opened.data;
-  return { board: parseBoard(board), adoption, serverVersion };
+  if (!opened.success) {
+    return { board: parseBoard(input), adoption: "none", serverVersion: null, systemLanguage: null };
+  }
+  const { board, adoption, serverVersion = null, systemLanguage } = opened.data;
+  return {
+    board: parseBoard(board),
+    adoption,
+    serverVersion,
+    systemLanguage: isLanguage(systemLanguage) ? systemLanguage : null,
+  };
 }

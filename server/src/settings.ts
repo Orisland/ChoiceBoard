@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LANGUAGE_SETTINGS } from "./languages.js";
 import { tagListSchema } from "./tags.js";
 
 /** 「自动采纳建议并提交」最多连续交几轮，可调的范围。 */
@@ -27,6 +28,8 @@ const settingsShape = {
   autoAdoptLimit: z.number().int().min(ADOPT_LIMIT_RANGE.min).max(ADOPT_LIMIT_RANGE.max),
   /** 用户自己加的标签。每题都能点，点上的写进作答和决策记录。改的时候整份替换。 */
   tags: tagListSchema,
+  /** 界面语言。system 跟随系统显示语言，认不出时回退默认语言；其余是具体语言。由界面在渲染时读取。 */
+  language: z.enum(LANGUAGE_SETTINGS),
 };
 
 /** 选择板「设置」里的选项。跨选择板保留，由工具服务存在用户目录。 */
@@ -43,6 +46,7 @@ export const DEFAULT_SETTINGS: BoardSettings = {
   autoAdopt: false,
   autoAdoptLimit: 3,
   tags: [],
+  language: "system",
 };
 
 /** 只改传了的项。界面和服务端版本不一致时，也不会把对方不认识的项冲掉。 */

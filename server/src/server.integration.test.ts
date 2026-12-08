@@ -236,7 +236,7 @@ describe("选择板服务", () => {
     const board = { ...weightRoundInput, record: "0003-插件加载权重" };
     try {
       const refused = await record(client, board, emptyReply());
-      assert.deepEqual(structuredOf(refused), { accepted: false, message: "还有题目没答：Q2。点一个方案，或换一种答法。" });
+      assert.deepEqual(structuredOf(refused), { accepted: false, message: "作答还没答完，请在选择板里补齐后再提交。" });
       await assert.rejects(fs.access(path.join(workspace, "docs")));
 
       const accepted = structuredOf(await record(client, board, complete));

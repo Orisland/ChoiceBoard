@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { weightRound } from "../src/example-board.js";
-import { emptyAnswer, gapMessage, type ReplyGap } from "../src/reply.js";
+import { emptyAnswer, type ReplyGap } from "../src/reply.js";
 import { DEFAULT_SETTINGS } from "../src/settings.js";
 import { CONFIRM_WINDOW_MS } from "./confirm-step.js";
+import { gapText } from "./gap-rotation.js";
 import {
   answer,
   card,
@@ -151,15 +152,22 @@ describe("缺项提示", () => {
     const status = find(root, "[data-role='status']");
     const question: ReplyGap = { kind: "question", questionId: "Q3", missing: "answer" };
     view.showGap(question);
-    assert.equal(status.textContent, gapMessage(question));
+    assert.equal(status.textContent, gapText(question));
     assert.equal(status.dataset.tone, "warn");
     clickOption(root, "Q2", "1");
     assert.equal(status.textContent, "");
 
     view.showGap({ kind: "skip" });
-    assert.equal(status.textContent, gapMessage({ kind: "skip" }));
+    assert.equal(status.textContent, gapText({ kind: "skip" }));
     typeInto(find<HTMLTextAreaElement>(root, "[data-role='supplement']"), "先补背景。");
     assert.equal(status.textContent, "");
+  });
+
+  it("提示语点出对应的按钮", () => {
+    assert.match(gapText({ kind: "question", questionId: "Q3", missing: "ask" }), /Q3 点了「有疑问」，还没写想问的/);
+    assert.match(gapText({ kind: "question", questionId: "Q5", missing: "custom" }), /都不合适，自己写/);
+    assert.match(gapText({ kind: "question", questionId: "Q2", missing: "answer" }), /还有题目没答：Q2/);
+    assert.match(gapText({ kind: "skip" }), /这轮还想补充的话/);
   });
 
   it("别的提示不因作答变动而清掉", () => {

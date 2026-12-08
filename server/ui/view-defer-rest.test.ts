@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { parseBoard } from "../src/board.js";
 import { weightRound } from "../src/example-board.js";
-import { emptyAnswer, gapMessage } from "../src/reply.js";
+import { emptyAnswer } from "../src/reply.js";
 import { DEFAULT_SETTINGS } from "../src/settings.js";
 import { CONFIRM_WINDOW_MS } from "./confirm-step.js";
+import { gapText } from "./gap-rotation.js";
 import {
   answer,
   card,
@@ -274,7 +275,7 @@ describe("「!」等确认的收起", () => {
     assert.ok(gap);
     view.showGap(gap);
     assert.equal(control.textContent, "!");
-    assert.equal(status(root).textContent, gapMessage(gap));
+    assert.equal(status(root).textContent, gapText(gap));
 
     control.click();
     assert.equal(control.textContent, "确认清空");

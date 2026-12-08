@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+import { after, before, beforeEach, describe, it } from "node:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { recommendedDraft } from "../src/adoption.js";
 import { parseBoard, type Board } from "../src/board.js";
 import { weightRound, weightRoundInput } from "../src/example-board.js";
 import { showAdoption } from "./adoption.js";
+import { setLanguage } from "./i18n/index.js";
 import { mountBoard, type BoardActions, type BoardView } from "./view.js";
 
 const noop = (): void => {};
@@ -38,6 +39,10 @@ function status(root: HTMLElement): string {
 
 before(() => {
   GlobalRegistrator.register();
+});
+
+beforeEach(() => {
+  setLanguage("zh-CN");
 });
 
 after(async () => {

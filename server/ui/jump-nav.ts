@@ -3,6 +3,7 @@
  * 摆在哪由样式表决定：窄的时候横排在底部按钮栏右端（右置模式下也在最右端），右侧空白放得下时竖排浮在那里。只管滚动和焦点，不改作答。
  */
 import { button, el } from "./dom.js";
+import { t } from "./i18n/index.js";
 import { revealCard, revealTop } from "./navigation.js";
 
 /**
@@ -13,8 +14,6 @@ export const READING_LINE = 96;
 
 /** 滚动位置可能带小数（例如缩放后），离顶部或底部只差这么一点也算到了。 */
 const EDGE_SLACK = 2;
-
-const TOP_LABEL = "回到顶部，第一题";
 
 /** 页面的滚动情况：scrollTop 是已经滚过的高度，viewportHeight 是可视区高度，scrollHeight 是整页高度。 */
 export type PageMetrics = { scrollTop: number; viewportHeight: number; scrollHeight: number };
@@ -69,8 +68,9 @@ function followLayout(update: () => void): void {
 
 function renderTopButton(): HTMLButtonElement {
   const top = button("jump-button jump-top", "↑", "jump-top");
-  top.title = TOP_LABEL;
-  top.setAttribute("aria-label", TOP_LABEL);
+  const label = t().jump.topLabel;
+  top.title = label;
+  top.setAttribute("aria-label", label);
   return top;
 }
 
@@ -92,7 +92,7 @@ export function mountJumpNav(cards: readonly HTMLElement[], onTop: () => void): 
   const top = renderTopButton();
   const { next, count } = renderNextButton();
   const element = el("nav", "jump-nav");
-  element.setAttribute("aria-label", "跳转");
+  element.setAttribute("aria-label", t().jump.navAria);
   element.append(top, next);
 
   function update(): void {
@@ -102,7 +102,7 @@ export function mountJumpNav(cards: readonly HTMLElement[], onTop: () => void): 
     // 两个都不显示时整排藏起来，免得空着的一排在按钮栏里多占一道间距。
     element.hidden = top.hidden && next.hidden;
     count.textContent = String(after);
-    const label = `下一题，后面还有 ${after} 题`;
+    const label = t().jump.next(after);
     next.title = label;
     next.setAttribute("aria-label", label);
   }

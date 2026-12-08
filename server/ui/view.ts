@@ -1,5 +1,5 @@
 import type { Board } from "../src/board.js";
-import { LABELS } from "../src/labels.js";
+import type { Language, LanguageSetting } from "../src/languages.js";
 import { countAnswered, emptyAnswer, replyHasContent, type ReplyDraft, type ReplyGap } from "../src/reply.js";
 import { DEFAULT_SETTINGS, type BoardSettings, type SettingsPatch } from "../src/settings.js";
 import {
@@ -17,12 +17,13 @@ import { handleCardClick, handleNumberKey } from "./card-events.js";
 import { createDeferRest } from "./defer-rest.js";
 import { button, el, textField } from "./dom.js";
 import { createGapRotation } from "./gap-rotation.js";
+import { t } from "./i18n/index.js";
 import { mountJumpNav } from "./jump-nav.js";
 import { createLastTouch } from "./last-touch.js";
 import { following, handleFieldKey, revealCard, revealTop } from "./navigation.js";
 import { renderRestartButton } from "./restart-button.js";
 import { renderSettingsPanel } from "./settings-panel.js";
-import { createStatusLine, type StatusTone } from "./status-line.js";
+import { createStatusLine, type StatusState, type StatusTone } from "./status-line.js";
 
 export type BoardActions = {
   onSubmit(): void;
@@ -39,6 +40,19 @@ export type BoardOptions = {
   banner?: string;
   /** 打开时先用的设置。保存的设置读回来后用 BoardView.applySettings 更新。 */
   settings?: BoardSettings;
+  /** 检测到的系统语言，给语言下拉的「跟随系统（X）」用，检测不到传 null。 */
+  systemLanguage?: Language | null;
+  /** 用户在设置里改了界面语言：把新的语言设置交给外面重新定语言并整块重画。 */
+  onLanguageChange?: (language: LanguageSetting) => void;
+};
+
+/** 换语言整块重画时，从旧界面取下、再填回新界面的状态：作答、是否锁定、设置面板是否展开、是否正显示待复制的回答，以及底部那行提示。 */
+export type ViewSnapshot = {
+  draft: ReplyDraft;
+  locked: boolean;
+  settingsOpen: boolean;
+  reply: string | null;
+  status: StatusState;
 };
 
 export type BoardView = {
@@ -47,6 +61,10 @@ export type BoardView = {
   collect(skipped: boolean): ReplyDraft;
   /** 把一份作答填回页面，和 collect 相反。草稿里没有的题清空；skipped 不在页面上，不填。 */
   fill(draft: ReplyDraft): void;
+  /** 换语言重画前取下当前状态。 */
+  snapshot(): ViewSnapshot;
+  /** 换语言重画后把状态填回新界面，连底部那行平常提示一起。 */
+  restore(snapshot: ViewSnapshot): void;
   /** 把还没答的题按建议填上，和「剩余全部采纳」按钮一样。 */
   adoptRest(): void;
   /**
@@ -80,10 +98,10 @@ function lockableControls(root: ParentNode): Array<HTMLButtonElement | HTMLTextA
 /** 页头。toolbar 是进度那一行，设置齿轮排在它最左端。 */
 function renderHeader(board: Board): { header: HTMLElement; toolbar: HTMLElement; progress: HTMLElement } {
   const header = el("header");
-  header.append(el("p", "eyebrow", "选择板"), el("h1", "title", board.title ?? "这一轮的选择"));
+  header.append(el("p", "eyebrow", t().board.eyebrow), el("h1", "title", board.title ?? t().board.defaultTitle));
   if (board.preamble) header.append(el("p", "preamble", board.preamble));
   const progress = el("p", "progress");
-  const adoptRest = button("ghost", LABELS.adoptRest, "adopt-rest");
+  const adoptRest = button("ghost", t().answer.adoptRest, "adopt-rest");
   adoptRest.hidden = !board.questions.some((question) => question.recommendation);
   const toolbar = el("div", "toolbar");
   toolbar.append(progress, adoptRest);
@@ -99,13 +117,13 @@ type ExtraParts = {
 /** 整轮附言：补充，以及只发补充的按钮。 */
 function renderExtra(): ExtraParts {
   const extra = el("section", "extra");
-  const supplement = textField(LABELS.supplement, "supplement", {
+  const supplement = textField(t().answer.supplement, "supplement", {
     rows: 3,
-    placeholder: "跟某一题无关、但希望这次一起带上的话。",
-    help: "原因写在对应的题下面。这里只放整轮都算的附言。",
+    placeholder: t().extra.supplementPlaceholder,
+    help: t().extra.supplementHelp,
   });
   const actions = el("div", "extra-actions");
-  actions.append(button("ghost", LABELS.skip, "skip"));
+  actions.append(button("ghost", t().answer.skip, "skip"));
   extra.append(supplement.field, actions);
   return { extra, supplement: supplement.input };
 }
@@ -122,11 +140,11 @@ type FooterParts = {
  * 跳转箭头排在最后，窄的时候就落在按钮那一行的右端。
  */
 function renderFooter(status: HTMLElement, restart: HTMLButtonElement, jumpNav: HTMLElement): FooterParts {
-  const submit = button("primary", "提交并继续", "submit");
-  const revise = button("ghost", "再改一次", "revise");
+  const submit = button("primary", t().footer.submit, "submit");
+  const revise = button("ghost", t().footer.revise, "revise");
   revise.hidden = true;
   const footer = el("footer", "footer");
-  footer.append(status, submit, revise, restart, button("ghost", "复制回答", "copy"), jumpNav);
+  footer.append(status, submit, revise, restart, button("ghost", t().footer.copy, "copy"), jumpNav);
   return { footer, submit, revise };
 }
 
@@ -135,7 +153,7 @@ function renderReply(): { wrap: HTMLElement; reply: HTMLElement } {
   wrap.hidden = true;
   const reply = el("pre", "reply");
   reply.tabIndex = 0;
-  wrap.append(el("p", "field-help", "交给对话的文字"), reply);
+  wrap.append(el("p", "field-help", t().board.replyHelp), reply);
   return { wrap, reply };
 }
 
@@ -152,10 +170,11 @@ export function mountBoard(
   applyAppearance();
   if (options.banner) boardEl.append(el("p", "banner", options.banner));
   const { header, toolbar, progress } = renderHeader(board);
-  const settingsPanel = renderSettingsPanel(settings, (patch) => {
+  const settingsPanel = renderSettingsPanel(settings, options.systemLanguage ?? null, (patch) => {
     settings = { ...settings, ...patch };
     actions.onSettingsChange(patch);
     if (patch.tags) syncAllTags();
+    if (patch.language !== undefined) options.onLanguageChange?.(patch.language);
     applyAppearance();
   });
   toolbar.prepend(settingsPanel.toggle);
@@ -202,6 +221,21 @@ export function mountBoard(
       supplement.value = draft.supplement;
       lastTouch.mark(null);
       refresh();
+    },
+    snapshot: () => ({
+      draft: view.collect(false),
+      locked,
+      settingsOpen: !settingsPanel.element.hidden,
+      reply: replyParts.wrap.hidden ? null : (replyParts.reply.textContent ?? ""),
+      status: status.read(),
+    }),
+    restore(snap) {
+      view.fill(snap.draft);
+      if (snap.reply !== null) view.showReply(snap.reply);
+      if (snap.settingsOpen) settingsPanel.setOpen(true);
+      if (snap.locked) view.setLocked(true);
+      // 只恢复不跟着页面状态的平常提示；缺项、「!」这类跟着卡片的提示随作答重算，不在这里恢复。
+      if (snap.status.topic === null) status.show(snap.status.message, snap.status.tone);
     },
     adoptRest,
     nextGap: (draft) => gaps.next(draft),
@@ -262,7 +296,7 @@ export function mountBoard(
     gaps.dismiss();
     deferRest.reset();
     const done = countAnswered(board, view.collect(false));
-    progress.textContent = `共 ${board.questions.length} 题 · 已答 ${done}`;
+    progress.textContent = t().board.progress(board.questions.length, done);
   }
 
   function adoptRest(): void {
@@ -290,7 +324,7 @@ export function mountBoard(
     gaps.reset();
     lastTouch.mark(null);
     refresh();
-    view.setStatus("已清空，从第一题重新答。", "idle");
+    view.setStatus(t().board.cleared, "idle");
     revealTop(cards[0]);
   }
 

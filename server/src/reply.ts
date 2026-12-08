@@ -163,21 +163,6 @@ export function replyHasContent(draft: ReplyDraft): boolean {
   return draft.answers.some(answerHasContent) || draft.supplement.trim() !== "";
 }
 
-/** 缺项提示。界面拦下提交和服务端拒收时共用。 */
-export function gapMessage(gap: ReplyGap): string {
-  if (gap.kind === "skip") {
-    return `只发补充时，先在「${LABELS.supplement}」里写点内容。`;
-  }
-  switch (gap.missing) {
-    case "custom":
-      return `${gap.questionId} 选了「${LABELS.custom}」，还没写决定。`;
-    case "ask":
-      return `${gap.questionId} 点了「${LABELS.ask}」，还没写想问的。`;
-    case "answer":
-      return `还有题目没答：${gap.questionId}。点一个方案，或换一种答法。`;
-  }
-}
-
 function optionOrdinal(question: ChoiceQuestion, optionId: string): number {
   const index = question.options.findIndex((option) => option.id === optionId);
   if (index < 0) {

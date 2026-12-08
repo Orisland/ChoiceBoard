@@ -1,5 +1,4 @@
 import type { ChoiceOption, ChoiceQuestion } from "../src/board.js";
-import { LABELS } from "../src/labels.js";
 import {
   ANSWER_FLAGS,
   isAnswerMode,
@@ -9,6 +8,7 @@ import {
   type QuestionGap,
 } from "../src/reply.js";
 import { button, el, textField } from "./dom.js";
+import { t } from "./i18n/index.js";
 
 /** 按钮点开的文本框。 */
 type FieldSpec = { title: string; placeholder: string };
@@ -16,10 +16,17 @@ type FieldSpec = { title: string; placeholder: string };
 /** 方案下面那排的前两个按钮：可以叠加在任何答法上的标记，点上就展开各自的文本框。 */
 type FlagSpec = { flag: AnswerFlag; label: string; field: FieldSpec };
 
-const FLAGS: readonly FlagSpec[] = [
-  { flag: "ask", label: LABELS.ask, field: { title: "想问的", placeholder: "写下想先弄清的问题。" } },
-  { flag: "verify", label: LABELS.verify, field: { title: "要验证什么", placeholder: "可选。" } },
-];
+function flagSpecs(): readonly FlagSpec[] {
+  const m = t();
+  return [
+    { flag: "ask", label: m.answer.ask, field: { title: m.card.askTitle, placeholder: m.card.askPlaceholder } },
+    {
+      flag: "verify",
+      label: m.answer.verify,
+      field: { title: m.card.verifyTitle, placeholder: m.card.verifyPlaceholder },
+    },
+  ];
+}
 
 /** 方案下面那排的后两个按钮：和点方案互斥的答法。带 field 的答法会展开一个文本框。 */
 type AltMode = Exclude<AnswerMode, "options">;
@@ -27,15 +34,18 @@ type AltMode = Exclude<AnswerMode, "options">;
 /** tail 是按钮字样的后半截，单独一段，右置模式下由样式表藏起来，按钮只写 label。 */
 type AltModeSpec = { mode: AltMode; label: string; tail?: string; field?: FieldSpec };
 
-const ALT_MODES: readonly AltModeSpec[] = [
-  { mode: "deferred", label: LABELS.deferred },
-  {
-    mode: "custom",
-    label: LABELS.customHead,
-    tail: LABELS.customTail,
-    field: { title: "你的决定", placeholder: "用你自己的话写决定。" },
-  },
-];
+function altModeSpecs(): readonly AltModeSpec[] {
+  const m = t();
+  return [
+    { mode: "deferred", label: m.answer.deferred },
+    {
+      mode: "custom",
+      label: m.answer.customHead,
+      tail: m.answer.customTail,
+      field: { title: m.card.customTitle, placeholder: m.card.customPlaceholder },
+    },
+  ];
+}
 
 export function cardMode(card: HTMLElement): AnswerMode {
   const mode = card.dataset.mode;
@@ -252,18 +262,20 @@ export function deferCard(card: HTMLElement): void {
   setCardMode(card, "deferred");
 }
 
-/** 「!」平时只写一个感叹号；读屏念的和鼠标停上去显示的说明另写。 */
+/** 「!」平时只写一个感叹号；读屏念的和鼠标停上去显示的说明另写，按当前语言生成。 */
 const DEFER_REST_MARK = "!";
-const DEFER_REST_LABEL = `后面的题都改成「${LABELS.deferred}」`;
-const DEFER_REST_HINT =
-  `${DEFER_REST_LABEL}\n` +
-  "发现整体方向偏了时用：后面的题先不答，打回重新调整。后面已经答过的会被清空，要再点一下确认。";
+function deferRestLabel(): string {
+  return t().deferRest.label(t().answer.deferred);
+}
+function deferRestHint(): string {
+  return `${deferRestLabel()}\n${t().deferRest.hint}`;
+}
 
 /** 题目右上角的「!」。点了做什么由整块选择板决定，这里只画按钮。 */
 function renderDeferRestButton(): HTMLButtonElement {
   const control = button("defer-rest", DEFER_REST_MARK, "defer-rest");
-  control.title = DEFER_REST_HINT;
-  control.setAttribute("aria-label", DEFER_REST_LABEL);
+  control.title = deferRestHint();
+  control.setAttribute("aria-label", deferRestLabel());
   return control;
 }
 
@@ -271,9 +283,10 @@ function renderDeferRestButton(): HTMLButtonElement {
 export function setDeferRestArmed(card: HTMLElement, armed: boolean): void {
   const control = card.querySelector<HTMLButtonElement>("[data-role='defer-rest']");
   if (!control) return;
-  control.textContent = armed ? LABELS.confirmClear : DEFER_REST_MARK;
+  const confirmClear = t().answer.confirmClear;
+  control.textContent = armed ? confirmClear : DEFER_REST_MARK;
   control.classList.toggle("is-confirming", armed);
-  control.setAttribute("aria-label", armed ? LABELS.confirmClear : DEFER_REST_LABEL);
+  control.setAttribute("aria-label", armed ? confirmClear : deferRestLabel());
 }
 
 /** 卡片头：左边是题号和标题；右上角是「单选」或「多选」，withDeferRest 时后面再跟一个「!」。 */
@@ -282,7 +295,7 @@ function renderHead(question: ChoiceQuestion, withDeferRest: boolean): HTMLEleme
   const title = el("h2", "card-title");
   title.append(el("span", "qid", question.id), document.createTextNode(question.title));
   const corner = el("div", "card-corner");
-  corner.append(el("span", "pick-hint", question.selection === "multiple" ? "多选" : "单选"));
+  corner.append(el("span", "pick-hint", question.selection === "multiple" ? t().card.pickMultiple : t().card.pickSingle));
   if (withDeferRest) corner.append(renderDeferRestButton());
   head.append(title, corner);
   return head;
@@ -297,9 +310,10 @@ function recommendedNumbers(question: ChoiceQuestion): number[] {
 /** 采用建议的按钮：不写字，只放建议方案的序号圆圈，点一下就选上这些方案。 */
 function renderAdoptButton(numbers: readonly number[]): HTMLButtonElement {
   const adopt = button("adopt", "", "adopt");
-  const names = numbers.map((number) => `第 ${number} 种`).join("、");
-  adopt.title = `选上建议的${names}`;
-  adopt.setAttribute("aria-label", `采用建议：${names}`);
+  const m = t();
+  const names = m.card.adoptNames(numbers);
+  adopt.title = m.card.adoptTitle(names);
+  adopt.setAttribute("aria-label", m.card.adoptAria(names));
   adopt.append(...numbers.map((number) => el("span", "index", String(number))));
   return adopt;
 }
@@ -307,7 +321,7 @@ function renderAdoptButton(numbers: readonly number[]): HTMLButtonElement {
 function renderSuggestion(note: string, numbers: readonly number[]): HTMLElement {
   const suggestion = el("div", "suggestion");
   const copy = el("p");
-  copy.append(el("span", "suggest-label", "建议 "), document.createTextNode(note));
+  copy.append(el("span", "suggest-label", t().card.suggestLabel), document.createTextNode(note));
   suggestion.append(copy, renderAdoptButton(numbers));
   return suggestion;
 }
@@ -333,12 +347,12 @@ function renderToggle(label: string, role: "flag" | "mode"): HTMLButtonElement {
 /** 方案下面那排按钮：先是可以叠加的有疑问、需要实测，再是互斥的先不定、自己写。 */
 function renderModeRow(): HTMLElement {
   const row = el("div", "mode-row");
-  for (const spec of FLAGS) {
+  for (const spec of flagSpecs()) {
     const toggle = renderToggle(spec.label, "flag");
     toggle.dataset.flag = spec.flag;
     row.append(toggle);
   }
-  for (const spec of ALT_MODES) {
+  for (const spec of altModeSpecs()) {
     const toggle = renderToggle(spec.label, "mode");
     toggle.dataset.mode = spec.mode;
     if (spec.tail) toggle.append(el("span", "mode-tail", spec.tail));
@@ -355,13 +369,13 @@ function renderHiddenField(spec: FieldSpec, role: string): { field: HTMLLabelEle
 
 /** 按钮点开的文本框，和按钮同样的先后：想问的、要验证什么、你的决定。平时藏着。 */
 function renderModeFields(): HTMLElement[] {
-  const flagFields = FLAGS.map((spec) => {
+  const flagFields = flagSpecs().map((spec) => {
     const { field, input } = renderHiddenField(spec.field, "flag-text");
     field.dataset.flagField = spec.flag;
     input.dataset.flag = spec.flag;
     return field;
   });
-  const modeFields = ALT_MODES.flatMap((spec) => {
+  const modeFields = altModeSpecs().flatMap((spec) => {
     if (!spec.field) return [];
     const { field, input } = renderHiddenField(spec.field, "mode-text");
     field.dataset.modeField = spec.mode;
@@ -374,7 +388,7 @@ function renderModeFields(): HTMLElement[] {
 /** 标签单独一排，行首写「标签」。按钮由 syncTags 按设置里的标签画上。 */
 function renderTagRow(): HTMLElement {
   const row = el("div", "tag-row");
-  row.append(el("span", "tag-row-label", LABELS.tags));
+  row.append(el("span", "tag-row-label", t().answer.tags));
   return row;
 }
 
@@ -400,8 +414,8 @@ export function renderCard(question: ChoiceQuestion, { tags = [], deferRest = fa
   const options = el("div", "options");
   question.options.forEach((option, index) => options.append(renderOption(option, index)));
   card.append(options, renderModeRow(), ...renderModeFields(), renderTagRow());
-  card.append(textField("补充原因", "note", { placeholder: "可选。" }).field);
-  card.append(el("p", "need", "这题还没答完。"));
+  card.append(textField(t().card.noteTitle, "note", { placeholder: t().card.notePlaceholder }).field);
+  card.append(el("p", "need", t().card.need));
   syncTags(card, tags);
   return card;
 }

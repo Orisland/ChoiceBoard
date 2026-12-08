@@ -13,13 +13,13 @@ import {
   ANSWER_HEADING,
   answerMessage,
   findGap,
-  gapMessage,
   replyDraftSchema,
   type ReplyDraft,
   type ReplySource,
 } from "./reply.js";
 import { settingsPatchSchema, type BoardSettings } from "./settings.js";
 import { defaultSettingsPath, readSettings, updateSettings } from "./settings-store.js";
+import { detectSystemLanguage } from "./system-language.js";
 import { PRESENT_TOOL_NAME, RECORD_TOOL_NAME, SETTINGS_TOOL_NAME } from "./tool-names.js";
 import { VERSION } from "./version.js";
 import { askWorkspaceRoot } from "./workspace-root.js";
@@ -57,6 +57,9 @@ const FALLBACK_HTML = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><
 
 /** 按设置自动采纳后，工具结果的开头。规则靠它认出这一轮不用等用户。 */
 const ADOPTED_HEADING = "选择板已按用户的设置自动采纳建议";
+
+/** 作答没答完时，记录工具兜底的拒收说明。界面正常会先拦下，这句一般不会出现。 */
+const INCOMPLETE_NOTICE = "作答还没答完，请在选择板里补齐后再提交。";
 
 const SERVER_INSTRUCTIONS = [
   "每一轮要用户在方案里拍板时，都调用 present_choice_board，包括刚收到作答、要问下一轮的时候。已打开的会话同样如此。",
@@ -186,7 +189,8 @@ function registerPresentTool(server: McpServer, settingsPath: string, now: () =>
       if (adoption === "paused") await switchOffAutoAdopt(settingsPath);
       if (adoption === "submitted") autoRounds.count += 1;
       const text = adoption === "submitted" ? await submitAdopted(server, settings, board, now()) : openedMessage(board);
-      const opened: OpenedBoard = { board, adoption, serverVersion: VERSION };
+      const systemLanguage = await detectSystemLanguage();
+      const opened: OpenedBoard = { board, adoption, serverVersion: VERSION, systemLanguage };
       return { content: [{ type: "text" as const, text }], structuredContent: opened };
     },
   );
@@ -231,7 +235,7 @@ function registerRecordTool(server: McpServer, settingsPath: string, now: () => 
         return recordResult({ accepted: false, message });
       }
       const gap = findGap(board, args.draft);
-      if (gap) return recordResult({ accepted: false, message: gapMessage(gap) });
+      if (gap) return recordResult({ accepted: false, message: INCOMPLETE_NOTICE });
       autoRounds.count = 0;
       const outcome = await recordRound(server, await readSettings(settingsPath), board, args.draft, now());
       return recordResult({ accepted: true, text: answerMessage(board, args.draft, recordNote(outcome)) });

@@ -1,16 +1,12 @@
-import { LABELS } from "../src/labels.js";
 import { ADOPT_LIMIT_RANGE } from "../src/settings.js";
 import { el } from "./dom.js";
+import { t } from "./i18n/index.js";
 
 export type AdoptLimitField = {
   readonly element: HTMLElement;
   /** 换上外面读到的轮数，不触发 onChange。 */
   apply(limit: number): void;
 };
-
-const HELP =
-  `到了这个轮数，下一块选择板只先选上建议、等你过目，同时关掉上面的开关，要再用得重新勾上。` +
-  `没到这个轮数时，你在选择板里亲手提交一次就重新计数。可填 ${ADOPT_LIMIT_RANGE.min} 到 ${ADOPT_LIMIT_RANGE.max}。`;
 
 /** 把框里的字读成轮数：空着或不是整数时返回 null，超出范围的拉回范围里。 */
 export function readAdoptLimit(text: string): number | null {
@@ -48,9 +44,9 @@ export function renderAdoptLimitField(initial: number, onChange: (limit: number)
     onChange(next);
   });
   const line = el("span", "setting-limit-line");
-  line.append(`「${LABELS.autoAdopt}」最多连续交 `, input, " 轮，之后停下并自动关掉");
+  line.append(t().adoptLimit.linePrefix(t().answer.autoAdopt), input, t().adoptLimit.lineSuffix);
   const element = el("label", "setting-limit");
-  element.append(line, el("span", "setting-help", HELP));
+  element.append(line, el("span", "setting-help", t().adoptLimit.help(ADOPT_LIMIT_RANGE.min, ADOPT_LIMIT_RANGE.max)));
   return {
     element,
     apply(next) {

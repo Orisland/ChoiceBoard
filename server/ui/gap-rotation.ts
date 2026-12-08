@@ -4,11 +4,26 @@
  * 指出时把那题滚到顶部、框上红光，底部写明缺什么；作答一变，红光和这句提示一起收起。
  */
 import type { Board } from "../src/board.js";
-import { gapAfter, gapMessage, type ReplyDraft, type ReplyGap } from "../src/reply.js";
+import { gapAfter, type ReplyDraft, type ReplyGap } from "../src/reply.js";
 import { gapField } from "./card.js";
 import { createGapHighlight } from "./gap-highlight.js";
+import { t } from "./i18n/index.js";
 import { focusInBoard, revealCard } from "./navigation.js";
 import type { StatusLine } from "./status-line.js";
+
+/** 缺项提示的当前语言文字。界面拦下提交时显示。 */
+export function gapText(gap: ReplyGap): string {
+  const m = t();
+  if (gap.kind === "skip") return m.gap.skip(m.answer.supplement);
+  switch (gap.missing) {
+    case "custom":
+      return m.gap.custom(gap.questionId, m.answer.custom);
+    case "ask":
+      return m.gap.ask(gap.questionId, m.answer.ask);
+    case "answer":
+      return m.gap.answer(gap.questionId);
+  }
+}
 
 export type GapRotation = {
   /** 这次该指出的缺项。都答完时返回 null，之后再有缺项又从最前面找。 */
@@ -43,7 +58,7 @@ export function createGapRotation(board: Board, parts: GapParts): GapRotation {
       return gap;
     },
     show(gap) {
-      parts.status.show(gapMessage(gap), "warn", "gap");
+      parts.status.show(gapText(gap), "warn", "gap");
       if (gap.kind === "skip") {
         highlight.show(null);
         focusInBoard(parts.supplement, "nearest", "auto");

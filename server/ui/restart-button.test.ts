@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+import { after, before, beforeEach, describe, it } from "node:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { CONFIRM_WINDOW_MS } from "./confirm-step.js";
+import { setLanguage } from "./i18n/index.js";
 import { renderRestartButton } from "./restart-button.js";
 
 before(() => {
   GlobalRegistrator.register();
+});
+
+beforeEach(() => {
+  setLanguage("zh-CN");
 });
 
 after(async () => {
