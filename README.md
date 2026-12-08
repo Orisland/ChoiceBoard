@@ -23,7 +23,7 @@ ChoiceBoard 是 Cursor 插件。它在对话里放一块点选卡片，用来拍
 - 两条命令：`/choice-board`、`/review-triage`。
 - 一个工具服务：由本机的 `node` 以标准输入输出启动，把卡片嵌进对话。
 
-设置写在用户目录的 `.cursor/choice-board/settings.json`。作答记录写在当前工作区的 `docs/decisions`，可以在设置里关掉。
+界面支持六种语言（简体中文、繁体中文、英语、日语、法语、德语），默认跟随系统的 Windows 显示语言，可在设置里切换。设置写在用户目录的 `.cursor/choice-board/settings.json`。作答记录写在当前工作区的 `docs/decisions`，可以在设置里关掉。
 
 ## 许可证
 
@@ -38,4 +38,5 @@ ChoiceBoard is a Cursor plugin that turns one round of decisions into an in-chat
 - Runtime: Node.js 18 or newer on `PATH`. The stdio server is the committed bundle `server/dist/index.js`. Marketplace install does not run a build, and the repo contains no secrets or credentials.
 - Local files it writes: decision logs under the workspace `docs/decisions/`, and settings under the user profile `.cursor/choice-board/settings.json`. The settings panel can turn the decision log off.
 - An always-applied rule tells the agent to open the card when a turn needs a choice among two or more options.
+- Six UI languages (Simplified and Traditional Chinese, English, Japanese, French, German), defaulting to the Windows display language; messages sent to the model stay in Chinese.
 - Usage and configuration: [docs/使用说明.md](docs/使用说明.md).
